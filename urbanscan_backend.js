@@ -32,6 +32,10 @@ const cors      = require('cors');
 const { WebSocketServer } = require('ws');
 const { v4: uuidv4 } = require('uuid');
 const http      = require('http');
+require('dotenv').config();
+const Groq = require('groq-sdk');
+
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
 // ─── Config ────────────────────────────────────────────────────
 const PORT      = process.env.PORT || 3001;
@@ -172,6 +176,11 @@ const server = http.createServer(app);
 
 app.use(cors());
 app.use(express.json());
+
+// Serve frontend
+app.get('/', (req, res) => {
+  res.sendFile(__dirname + '/urbanscan_frontend.html');
+});
 
 // ── Request logger ──────────────────────────────────────────────
 app.use((req, _res, next) => {
