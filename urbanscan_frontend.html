@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>URBANSCAN – Graffiti Detection System</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#0a0c0f;--bg2:#0f1318;--bg3:#141820;--bg4:#1a2030;
+  --border:#1e2840;--border2:#263050;
+  --text:#c8d4e8;--text2:#7a8aaa;--text3:#4a5570;
+  --cyan:#00d4ff;--cyan2:#0099cc;--cyan3:#005580;
+  --green:#00ff88;--green2:#00cc66;--green3:#004422;
+  --amber:#ffaa00;--amber2:#cc8800;--amber3:#442200;
+  --red:#ff3344;--red2:#cc1122;--red3:#440011;
+  --purple:#aa55ff;--purple2:#7733cc;--purple3:#220044;
+  --yellow:#ffdd00;
+}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:13px;display:flex;flex-direction:column;}
+
+/* ── SCROLLBARS ── */
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* ── TOP BAR ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 18px;height:52px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;gap:16px;}
+.logo{display:flex;align-items:center;gap:11px;}
+.logo-icon{width:32px;height:32px;border:1.5px solid var(--cyan);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.logo-icon svg{width:18px;height:18px;}
+.logo-text{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;letter-spacing:3px;color:#fff;}
+.logo-sub{font-size:9px;letter-spacing:2px;color:var(--text2);font-family:'Share Tech Mono',monospace;}
+
+.live-btn{display:flex;align-items:center;gap:6px;border:1px solid var(--green2);border-radius:4px;padding:5px 12px;font-size:11px;font-family:'Share Tech Mono',monospace;color:var(--green);letter-spacing:1px;cursor:pointer;background:rgba(0,255,136,0.05);transition:all .2s;user-select:none;flex-shrink:0;}
+.live-btn.paused{border-color:var(--text3);color:var(--text2);background:transparent;}
+.live-btn.paused .live-dot{animation:none;background:var(--text3);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+.nav-tabs{display:flex;gap:4px;flex-shrink:0;}
+.tb-btn{padding:6px 14px;border:1px solid var(--border2);border-radius:4px;background:transparent;color:var(--text2);font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1.5px;cursor:pointer;text-transform:uppercase;transition:all .15s;display:flex;align-items:center;gap:6px;}
+.tb-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.07);}
+.tb-btn:hover:not(.active){color:var(--text);background:var(--bg3);}
+.tb-btn .tb-icon{font-size:13px;line-height:1;}
+
+/* ── STATS ROW ── */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border);flex-shrink:0;}
+.stat-cell{padding:10px 18px;border-right:1px solid var(--border);cursor:default;}
+.stat-cell:last-child{border-right:none;}
+.stat-num{font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;line-height:1;}
+.stat-num.c-cyan{color:var(--cyan);}
+.stat-num.c-red{color:var(--red);}
+.stat-num.c-amber{color:var(--amber);}
+.stat-num.c-green{color:var(--green);}
+.stat-num.c-purple{color:var(--purple);}
+.stat-label{font-size:9px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;margin-top:2px;font-family:'Rajdhani',sans-serif;}
+.stat-sub{font-size:9px;color:var(--text3);margin-top:1px;}
+
+/* ── VIEWS ── */
+.view{display:none;flex:1;overflow:hidden;min-height:0;}
+.view.active{display:flex;}
+
+/* ══════════════════════════════════════════
+   VIEW 1 — INCIDENTS
+══════════════════════════════════════════ */
+.inc-layout{display:grid;grid-template-columns:272px 1fr 300px;width:100%;overflow:hidden;}
+
+.left-panel{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.panel-header{padding:9px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.panel-title{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:11px;letter-spacing:2px;color:var(--text2);text-transform:uppercase;}
+.count-badge{background:var(--bg4);border:1px solid var(--border2);border-radius:10px;padding:2px 8px;font-size:10px;color:var(--cyan);font-family:'Share Tech Mono',monospace;}
+
+.filter-row{padding:7px 13px;display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.filt{padding:3px 9px;border-radius:3px;border:1px solid var(--border2);background:transparent;font-size:10px;color:var(--text2);cursor:pointer;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;transition:all .15s;}
+.filt.active{background:rgba(0,212,255,.1);border-color:var(--cyan);color:var(--cyan);}
+.filt.f-red.active{background:rgba(255,51,68,.1);border-color:var(--red);color:var(--red);}
+.filt.f-amber.active{background:rgba(255,170,0,.1);border-color:var(--amber);color:var(--amber);}
+.filt.f-green.active{background:rgba(0,255,136,.1);border-color:var(--green);color:var(--green);}
+
+.incident-list{overflow-y:auto;flex:1;}
+.inc-item{padding:10px 13px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s;}
+.inc-item:hover{background:var(--bg3);}
+.inc-item.active{background:var(--bg4);border-left:2px solid var(--cyan);}
+.inc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;}
+.inc-id{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);}
+.inc-time{font-size:10px;color:var(--text3);}
+.severity-tag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:2px;font-family:'Rajdhani',sans-serif;letter-spacing:1px;text-transform:uppercase;}
+.sev-critical{background:var(--red3);color:var(--red);border:1px solid var(--red2);}
+.sev-high{background:var(--amber3);color:var(--amber);border:1px solid var(--amber2);}
+.sev-medium{background:rgba(170,85,255,.12);color:var(--purple);border:1px solid var(--purple2);}
+.sev-low{background:var(--green3);color:var(--green);border:1px solid var(--green2);}
+.inc-title{font-size:12px;font-weight:500;color:#dde8f5;margin-bottom:2px;}
+.inc-meta{font-size:10px;color:var(--text3);}
+.status-tag{font-size:9px;padding:2px 7px;border-radius:2px;font-family:'Share Tech Mono',monospace;letter-spacing:.5px;margin-left:5px;}
+.st-unassigned{background:rgba(255,51,68,.1);color:var(--red);border:1px solid rgba(255,51,68,.25);}
+.st-review{background:rgba(255,170,0,.1);color:var(--amber);border:1px solid rgba(255,170,0,.25);}
+.st-dispatched{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.25);}
+.st-resolved{background:rgba(0,255,136,.08);color:var(--green);border:1px solid rgba(0,255,136,.2);}
+
+/* CENTER MAP */
+.center-panel{display:flex;flex-direction:column;overflow:hidden;position:relative;}
+.map-header{padding:9px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.map-meta{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text3);line-height:1.7;}
+.map-meta span{color:var(--cyan);}
+.map-container{flex:1;position:relative;overflow:hidden;}
+#tn-map{width:100%;height:100%;}
+#map-tooltip{position:absolute;background:rgba(10,12,15,.95);border:1px solid var(--cyan3);border-radius:4px;padding:8px 12px;font-size:11px;pointer-events:none;display:none;z-index:100;}
+#map-tooltip .tt-name{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:14px;color:#fff;margin-bottom:4px;}
+#map-tooltip .tt-row{display:flex;justify-content:space-between;gap:16px;color:var(--text2);font-family:'Share Tech Mono',monospace;font-size:10px;margin-bottom:2px;}
+#map-tooltip .tt-val{color:var(--cyan);}
+.map-legend{position:absolute;bottom:12px;left:12px;background:rgba(10,12,15,.88);border:1px solid var(--border);border-radius:4px;padding:9px 11px;}
+.legend-title{font-size:9px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-bottom:5px;}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text2);margin-bottom:2px;}
+.legend-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+/* RIGHT DETAIL */
+.right-panel{border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.detail-header{padding:10px 13px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.detail-inc-id{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);margin-bottom:3px;}
+.detail-title{font-family:'Rajdhani',sans-serif;font-size:19px;font-weight:700;color:#fff;margin-bottom:3px;}
+.detail-loc{font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;}
+.detail-body{padding:13px;flex:1;overflow-y:auto;}
+.conf-bar-wrap{margin-bottom:14px;}
+.conf-label{font-size:10px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-bottom:5px;display:flex;justify-content:space-between;}
+.conf-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;}
+.conf-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--amber),var(--yellow));transition:width .4s;}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px;}
+.dg-cell{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:7px 9px;}
+.dg-label{font-size:9px;letter-spacing:1.5px;color:var(--text3);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-bottom:2px;}
+.dg-val{font-size:12px;font-weight:500;color:var(--text);}
+.status-actions{margin-bottom:14px;}
+.sa-label{font-size:10px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-bottom:7px;}
+.sa-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.sa-btn{padding:6px;border-radius:3px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-size:10px;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .15s;}
+.sa-btn.active-btn{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.08);}
+.sa-btn:hover{background:var(--bg4);color:var(--text);}
+.feed-section{border-top:1px solid var(--border);padding:9px 13px;flex-shrink:0;}
+.feed-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;}
+.feed-label{font-size:10px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;}
+.rec-badge{font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--red);display:flex;align-items:center;gap:4px;}
+.rec-dot{width:5px;height:5px;border-radius:50%;background:var(--red);animation:blink 1s infinite;}
+.feed-box{height:82px;background:#050709;border:1px solid var(--border);border-radius:3px;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:6px 8px;}
+.feed-scan{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);animation:scanline 3s linear infinite;}
+@keyframes scanline{0%{top:0}100%{top:100%}}
+.feed-noise{position:absolute;inset:0;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* ══════════════════════════════════════════
+   VIEW 2 — ANALYTICS
+══════════════════════════════════════════ */
+.analytics-view{flex:1;overflow-y:auto;padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-content:start;}
+.a-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:14px;display:flex;flex-direction:column;}
+.a-card.wide{grid-column:span 2;}
+.a-card.full{grid-column:span 3;}
+.a-card-title{font-family:'Rajdhani',sans-serif;font-size:10px;font-weight:600;letter-spacing:2px;color:var(--text2);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+.a-card-title span{color:var(--cyan);font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;}
+.chart-wrap{position:relative;flex:1;}
+.mini-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.mini-stat{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:9px 11px;text-align:center;}
+.mini-stat-num{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;}
+.mini-stat-label{font-size:9px;letter-spacing:1px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-top:2px;}
+.top-dists{display:flex;flex-direction:column;gap:6px;}
+.dist-row-a{display:flex;align-items:center;gap:8px;}
+.dist-name-a{font-size:10px;color:var(--text);width:90px;flex-shrink:0;font-family:'Rajdhani',sans-serif;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dist-bar-bg{flex:1;height:5px;background:var(--bg4);border-radius:2px;overflow:hidden;}
+.dist-bar-fill{height:100%;border-radius:2px;background:var(--cyan);transition:width .6s;}
+.dist-count-a{font-size:10px;color:var(--cyan);font-family:'Share Tech Mono',monospace;width:22px;text-align:right;flex-shrink:0;}
+.trend-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);}
+.trend-row:last-child{border-bottom:none;}
+.trend-type{font-size:10px;color:var(--text);flex:1;}
+.trend-bar-bg{width:100px;height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin:0 8px;}
+.trend-bar-fill{height:100%;border-radius:2px;}
+.trend-count{font-size:10px;color:var(--text2);font-family:'Share Tech Mono',monospace;width:22px;text-align:right;}
+
+/* ══════════════════════════════════════════
+   VIEW 3 — DISTRICT SEARCH
+══════════════════════════════════════════ */
+.dist-layout{display:grid;grid-template-columns:260px 1fr;width:100%;overflow:hidden;}
+.dist-left{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.search-box{padding:7px 11px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.search-input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:3px;padding:6px 9px;color:var(--text);font-size:11px;outline:none;font-family:'Inter',sans-serif;}
+.search-input:focus{border-color:var(--cyan);}
+.search-input::placeholder{color:var(--text3);}
+.district-list{overflow-y:auto;flex:1;}
+.d-item{padding:8px 11px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:background .12s;}
+.d-item:hover{background:var(--bg3);}
+.d-item.active{background:var(--bg4);border-left:2px solid var(--cyan);}
+.d-name{font-size:12px;font-weight:500;color:var(--text);}
+.d-meta{font-size:9px;color:var(--text3);margin-top:1px;}
+.d-badges{display:flex;align-items:center;gap:4px;}
+.d-pill{font-size:9px;padding:2px 6px;border-radius:2px;font-family:monospace;font-weight:700;}
+.dp-c{background:var(--red3);color:var(--red);border:1px solid var(--red2);}
+.dp-h{background:var(--amber3);color:var(--amber);border:1px solid var(--amber2);}
+.dp-m{background:rgba(170,85,255,.12);color:var(--purple);border:1px solid var(--purple2);}
+.dp-l{background:var(--green3);color:var(--green);border:1px solid var(--green2);}
+.dp-n{background:var(--bg4);color:var(--text3);border:1px solid var(--border);}
+
+.dist-right{display:flex;flex-direction:column;overflow:hidden;}
+.dist-right-hdr{padding:8px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.breadcrumb{font-size:10px;color:var(--text3);letter-spacing:1px;}
+.breadcrumb span{color:var(--cyan);}
+.clear-btn{padding:3px 9px;border:1px solid var(--border2);border-radius:3px;background:transparent;color:var(--text3);font-size:10px;cursor:pointer;font-family:'Rajdhani',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:1px;transition:all .15s;display:none;}
+.clear-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.no-sel{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:10px;color:var(--text3);}
+.no-sel-icon{width:52px;height:52px;border:1px dashed var(--border2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.no-sel-txt{font-size:12px;text-align:center;line-height:1.6;}
+.dist-detail{flex:1;overflow-y:auto;padding:14px;display:none;}
+.dist-detail.show{display:block;}
+
+.dist-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);}
+.dist-title{font-family:'Rajdhani',sans-serif;font-size:24px;font-weight:700;color:#fff;line-height:1;}
+.dist-subtitle{font-size:10px;color:var(--text2);margin-top:4px;}
+.dist-sev-badge{font-size:10px;padding:4px 12px;border-radius:3px;font-weight:700;text-transform:uppercase;letter-spacing:1px;font-family:'Rajdhani',sans-serif;}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.kpi{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:10px 12px;}
+.kpi-num{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;line-height:1;}
+.kpi-lbl{font-size:9px;letter-spacing:1.2px;color:var(--text2);text-transform:uppercase;margin-top:2px;}
+
+.d-charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.d-card{background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:12px;}
+.d-card.full{grid-column:span 2;}
+.d-card-title{font-size:9px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;margin-bottom:9px;}
+.mini-bar-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.mini-bar-lbl{font-size:10px;color:var(--text);width:110px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mini-bar-bg{flex:1;height:5px;background:var(--bg4);border-radius:2px;overflow:hidden;}
+.mini-bar-fill{height:100%;border-radius:2px;}
+.mini-bar-cnt{font-size:10px;color:var(--text2);font-family:monospace;width:18px;text-align:right;flex-shrink:0;}
+.donut-wrap{position:relative;height:130px;display:flex;align-items:center;justify-content:center;}
+.donut-center{position:absolute;text-align:center;pointer-events:none;}
+.donut-center-num{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;}
+.donut-center-lbl{font-size:9px;color:var(--text2);letter-spacing:1px;}
+.d-legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;}
+.d-legend span{font-size:10px;color:var(--text2);display:flex;align-items:center;gap:3px;}
+.d-legend-dot{width:8px;height:8px;border-radius:1px;display:inline-block;}
+.no-data{font-size:11px;color:var(--text3);text-align:center;padding:14px;}
+
+.inc-table{width:100%;border-collapse:collapse;}
+.inc-table th{font-size:9px;letter-spacing:1.2px;color:var(--text3);text-transform:uppercase;padding:4px 8px;text-align:left;border-bottom:1px solid var(--border);}
+.inc-table td{font-size:11px;color:var(--text);padding:5px 8px;border-bottom:1px solid var(--border);}
+.inc-table tr:last-child td{border-bottom:none;}
+.inc-table tr:hover td{background:var(--bg3);}
+.sev-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:3px;}
+
+/* ══════════════════════════════════════════
+   EXPORT MODAL
+══════════════════════════════════════════ */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:1000;backdrop-filter:blur(3px);}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:8px;width:520px;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;}
+.modal-header{padding:15px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.modal-title{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;color:#fff;text-transform:uppercase;}
+.modal-close{width:26px;height:26px;border:1px solid var(--border2);border-radius:4px;background:transparent;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all .15s;}
+.modal-close:hover{border-color:var(--red);color:var(--red);}
+.modal-body{padding:18px;overflow-y:auto;flex:1;}
+.export-section{margin-bottom:18px;}
+.export-section-title{font-size:9px;letter-spacing:2px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-bottom:9px;padding-bottom:5px;border-bottom:1px solid var(--border);}
+.export-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.export-opt{border:1px solid var(--border2);border-radius:5px;padding:11px 12px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:9px;}
+.export-opt:hover{border-color:var(--cyan);background:rgba(0,212,255,.04);}
+.export-opt.selected{border-color:var(--cyan);background:rgba(0,212,255,.08);}
+.export-opt-icon{width:30px;height:30px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.export-opt-label{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;color:var(--text);}
+.export-opt-desc{font-size:10px;color:var(--text2);margin-top:1px;}
+.export-filter-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:10px;}
+.export-select{background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);padding:6px 9px;font-size:11px;font-family:'Rajdhani',sans-serif;width:100%;cursor:pointer;outline:none;}
+.export-select:focus{border-color:var(--cyan);}
+.export-preview{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:10px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);line-height:1.7;max-height:130px;overflow-y:auto;}
+.modal-footer{padding:12px 18px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.modal-footer-info{font-size:10px;color:var(--text3);font-family:'Share Tech Mono',monospace;}
+.btn-export{padding:7px 22px;border-radius:4px;border:1px solid var(--cyan);background:rgba(0,212,255,.1);color:var(--cyan);font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .15s;}
+.btn-export:hover{background:rgba(0,212,255,.22);}
+.btn-cancel{padding:7px 16px;border-radius:4px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .15s;}
+.btn-cancel:hover{background:var(--bg3);color:var(--text);}
+.export-toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--green2);border-radius:5px;padding:9px 16px;font-size:11px;color:var(--green);font-family:'Share Tech Mono',monospace;z-index:2000;transform:translateY(60px);opacity:0;transition:all .3s;pointer-events:none;}
+.export-toast.show{transform:translateY(0);opacity:1;}
+
+/* ── NEW INCIDENT PULSE ── */
+@keyframes newInc{0%{background:rgba(0,212,255,.15)}100%{background:transparent}}
+.inc-item.new-flash{animation:newInc 1s ease-out}
+</style>
+</head>
+<body>
+
+<!-- ══ TOP BAR ══ -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 20 20" fill="none">
+        <rect x="2" y="2" width="7" height="7" rx="1" stroke="#00d4ff" stroke-width="1.2"/>
+        <rect x="11" y="2" width="7" height="7" rx="1" stroke="#00d4ff" stroke-width="1.2" opacity=".5"/>
+        <rect x="2" y="11" width="7" height="7" rx="1" stroke="#00d4ff" stroke-width="1.2" opacity=".5"/>
+        <rect x="11" y="11" width="7" height="7" rx="1" stroke="#00d4ff" stroke-width="1.2"/>
+        <circle cx="10" cy="10" r="2" fill="#00d4ff"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">URBANSCAN</div>
+      <div class="logo-sub">GRAFFITI DETECTION SYSTEM · TAMIL NADU</div>
+    </div>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="tb-btn active" id="btn-incidents" onclick="showView('incidents')"><span class="tb-icon">📋</span>Incidents</button>
+    <button class="tb-btn" id="btn-analytics" onclick="showView('analytics')"><span class="tb-icon">📊</span>Analytics</button>
+    <button class="tb-btn" id="btn-districts" onclick="showView('districts')"><span class="tb-icon">🗺</span>Districts</button>
+    <button class="tb-btn" id="btn-export" onclick="openExport()"><span class="tb-icon">⬇</span>Export</button>
+  </div>
+
+  <div class="live-btn" id="live-btn" onclick="toggleLive()">
+    <div class="live-dot" id="live-dot"></div>
+    <span id="live-label">LIVE</span>
+  </div>
+</div>
+
+<!-- ══ STATS ROW ══ -->
+<div class="stats-row">
+  <div class="stat-cell">
+    <div class="stat-num c-cyan" id="st-total">0</div>
+    <div class="stat-label">Total Incidents</div>
+    <div class="stat-sub">All recorded</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-num c-red" id="st-unassigned">0</div>
+    <div class="stat-label">Unassigned</div>
+    <div class="stat-sub">Needs attention</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-num c-amber" id="st-highcrit">0</div>
+    <div class="stat-label">High / Critical</div>
+    <div class="stat-sub">Priority response</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-num c-green" id="st-resolved">0</div>
+    <div class="stat-label">Resolved</div>
+    <div class="stat-sub">Closed incidents</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-num c-purple" id="st-rate">0<span style="font-size:15px">%</span></div>
+    <div class="stat-label">Response Rate</div>
+    <div class="stat-sub">Non-unassigned</div>
+  </div>
+</div>
+
+<!-- ══════════ VIEW 1 · INCIDENTS ══════════ -->
+<div class="view active" id="view-incidents">
+  <div class="inc-layout">
+
+    <!-- LEFT: Incident Feed -->
+    <div class="left-panel">
+      <div class="panel-header">
+        <div class="panel-title">Incident Feed</div>
+        <div class="count-badge" id="inc-count">0 incidents</div>
+      </div>
+      <div class="filter-row">
+        <div class="filt active" data-f="all">All</div>
+        <div class="filt f-green" data-f="unresolved">Unresolved</div>
+        <div class="filt" data-f="low">Low</div>
+        <div class="filt f-amber" data-f="medium">Medium</div>
+        <div class="filt f-red" data-f="high">High</div>
+        <div class="filt f-red" data-f="critical">Critical</div>
+      </div>
+      <div class="incident-list" id="incident-list"></div>
+    </div>
+
+    <!-- CENTER: TN Map -->
+    <div class="center-panel">
+      <div class="map-header">
+        <div class="map-meta">
+          <div>ZONE: <span>TAMIL NADU STATE</span> &nbsp;|&nbsp; DISTRICTS: <span>37 ACTIVE</span></div>
+          <div>GRID REF: <span id="grid-ref">11.12°N / 78.65°E</span></div>
+        </div>
+        <div class="map-meta" style="text-align:right">
+          <div>CAM NODES: <span>37 ACTIVE</span></div>
+          <div>LAST SYNC: <span id="sync-time">--:--:--</span></div>
+        </div>
+      </div>
+      <div class="map-container">
+        <svg id="tn-map" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="map-tooltip">
+          <div class="tt-name" id="tt-name"></div>
+          <div class="tt-row"><span>INCIDENTS</span><span class="tt-val" id="tt-inc"></span></div>
+          <div class="tt-row"><span>SEVERITY</span><span class="tt-val" id="tt-sev"></span></div>
+          <div class="tt-row"><span>CAM STATUS</span><span class="tt-val">ACTIVE</span></div>
+        </div>
+        <div class="map-legend">
+          <div class="legend-title">Incident Density</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#ff3344"></div>Critical (3+)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#ffaa00"></div>High (2)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#aa55ff"></div>Medium (1)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#1a2030;border:1px solid #263050"></div>No incidents</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Incident Detail -->
+    <div class="right-panel">
+      <div class="panel-header"><div class="panel-title">Incident Detail</div></div>
+      <div class="detail-header">
+        <div class="detail-inc-id" id="d-id">—</div>
+        <div class="detail-title" id="d-title">Select an incident</div>
+        <div class="detail-loc">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="none"><path d="M5 0C2.8 0 1 1.8 1 4c0 3 4 8 4 8s4-5 4-8c0-2.2-1.8-4-4-4zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" fill="#7a8aaa"/></svg>
+          <span id="d-loc">—</span>
+        </div>
+      </div>
+      <div class="detail-body">
+        <div class="conf-bar-wrap">
+          <div class="conf-label"><span>AI Detection Confidence</span><span id="d-conf" style="color:var(--amber)">—</span></div>
+          <div class="conf-bar"><div class="conf-fill" id="d-conf-bar" style="width:0%"></div></div>
+        </div>
+        <div class="detail-grid">
+          <div class="dg-cell"><div class="dg-label">Severity</div><div class="dg-val" id="d-sev">—</div></div>
+          <div class="dg-cell"><div class="dg-label">Status</div><div class="dg-val" id="d-status">—</div></div>
+          <div class="dg-cell"><div class="dg-label">Surface</div><div class="dg-val" id="d-surface">—</div></div>
+          <div class="dg-cell"><div class="dg-label">Area Size</div><div class="dg-val" id="d-area">—</div></div>
+          <div class="dg-cell"><div class="dg-label">Detected</div><div class="dg-val" id="d-time">—</div></div>
+          <div class="dg-cell"><div class="dg-label">District</div><div class="dg-val" id="d-district">—</div></div>
+        </div>
+        <div class="status-actions">
+          <div class="sa-label">Update Status</div>
+          <div class="sa-grid">
+            <button class="sa-btn" onclick="updateStatus(this,'UNASSIGNED')">Unassigned</button>
+            <button class="sa-btn" onclick="updateStatus(this,'DISPATCHED')">Dispatched</button>
+            <button class="sa-btn" onclick="updateStatus(this,'RESOLVED')">Resolved</button>
+            <button class="sa-btn" onclick="updateStatus(this,'REVIEW')">Review</button>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:11px">
+          <div class="sa-label" style="margin-bottom:7px">AI Tag Analysis</div>
+          <div id="d-tags" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="feed-header">
+          <div class="feed-label">FEED · <span id="d-cam" style="color:var(--cyan)">—</span></div>
+          <div class="rec-badge"><div class="rec-dot"></div>REC</div>
+        </div>
+        <div class="feed-box">
+          <div class="feed-noise"></div>
+          <div class="feed-scan"></div>
+          <div style="font-size:9px;color:var(--amber);font-family:'Share Tech Mono',monospace;line-height:1.6;position:relative;z-index:1">
+            ANOMALY DETECTED<br><span id="d-conf-feed" style="color:var(--yellow)">—</span> CONFIDENCE
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ VIEW 2 · ANALYTICS ══════════ -->
+<div class="view" id="view-analytics">
+  <div class="analytics-view">
+    <div class="a-card full">
+      <div class="a-card-title">System Overview <span id="a-timestamp">--:--:--</span></div>
+      <div class="mini-stat-grid">
+        <div class="mini-stat"><div class="mini-stat-num" style="color:var(--cyan)" id="a-total">0</div><div class="mini-stat-label">Total Incidents</div></div>
+        <div class="mini-stat"><div class="mini-stat-num" style="color:var(--red)" id="a-critical">0</div><div class="mini-stat-label">Critical Active</div></div>
+        <div class="mini-stat"><div class="mini-stat-num" style="color:var(--green)" id="a-rrate">0%</div><div class="mini-stat-label">Response Rate</div></div>
+        <div class="mini-stat"><div class="mini-stat-num" style="color:var(--amber)" id="a-avgconf">0%</div><div class="mini-stat-label">Avg AI Confidence</div></div>
+      </div>
+    </div>
+    <div class="a-card">
+      <div class="a-card-title">Severity Breakdown</div>
+      <div class="chart-wrap" style="height:170px"><canvas id="chart-severity" role="img" aria-label="Severity donut chart"></canvas></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px">
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#ff3344;display:inline-block"></span>Critical</span>
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#ffaa00;display:inline-block"></span>High</span>
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#aa55ff;display:inline-block"></span>Medium</span>
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#00ff88;display:inline-block"></span>Low</span>
+      </div>
+    </div>
+    <div class="a-card">
+      <div class="a-card-title">Status Distribution</div>
+      <div class="chart-wrap" style="height:170px"><canvas id="chart-status" role="img" aria-label="Status donut chart"></canvas></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px">
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#ff3344;display:inline-block"></span>Unassigned</span>
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#00d4ff;display:inline-block"></span>Dispatched</span>
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#ffaa00;display:inline-block"></span>Review</span>
+        <span style="display:flex;align-items:center;gap:3px;font-size:10px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:#00ff88;display:inline-block"></span>Resolved</span>
+      </div>
+    </div>
+    <div class="a-card wide">
+      <div class="a-card-title">Incidents Over Time (Last 24h) <span id="a-live-tag">● LIVE</span></div>
+      <div class="chart-wrap" style="height:170px"><canvas id="chart-timeline" role="img" aria-label="Timeline bar chart"></canvas></div>
+    </div>
+    <div class="a-card">
+      <div class="a-card-title">Top Districts by Incidents</div>
+      <div class="top-dists" id="top-districts"></div>
+    </div>
+    <div class="a-card wide">
+      <div class="a-card-title">Incident Type Frequency</div>
+      <div id="type-trends" class="top-dists"></div>
+    </div>
+    <div class="a-card">
+      <div class="a-card-title">Surface Analysis</div>
+      <div class="chart-wrap" style="height:190px"><canvas id="chart-surface" role="img" aria-label="Surface bar chart"></canvas></div>
+    </div>
+    <div class="a-card full">
+      <div class="a-card-title">Detection Activity · Hourly Heatmap (Today)</div>
+      <div style="display:flex;gap:3px;align-items:flex-end" id="heatmap-bars"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:4px">
+        <span style="font-size:9px;color:var(--text3);font-family:'Share Tech Mono',monospace">00:00</span>
+        <span style="font-size:9px;color:var(--text3);font-family:'Share Tech Mono',monospace">06:00</span>
+        <span style="font-size:9px;color:var(--text3);font-family:'Share Tech Mono',monospace">12:00</span>
+        <span style="font-size:9px;color:var(--text3);font-family:'Share Tech Mono',monospace">18:00</span>
+        <span style="font-size:9px;color:var(--text3);font-family:'Share Tech Mono',monospace">23:00</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ VIEW 3 · DISTRICTS ══════════ -->
+<div class="view" id="view-districts">
+  <div class="dist-layout">
+    <!-- Left: District List -->
+    <div class="dist-left">
+      <div class="panel-header">
+        <div class="panel-title">Districts</div>
+        <span id="dist-count" style="font-size:10px;color:var(--cyan);font-family:monospace">37</span>
+      </div>
+      <div class="search-box">
+        <input class="search-input" id="dist-search" placeholder="🔍  Search district name..." oninput="filterDistricts(this.value)">
+      </div>
+      <div class="district-list" id="district-list"></div>
+    </div>
+    <!-- Right: District Detail -->
+    <div class="dist-right">
+      <div class="dist-right-hdr">
+        <div class="breadcrumb" id="dist-breadcrumb">TN STATE &rsaquo; <span>SELECT A DISTRICT</span></div>
+        <button class="clear-btn" id="dist-clear-btn" onclick="clearDistrictSelection()">✕ Clear</button>
+      </div>
+      <div class="no-sel" id="dist-no-sel">
+        <div class="no-sel-icon">🗺</div>
+        <div class="no-sel-txt">Click any district<br>to view its analytics</div>
+      </div>
+      <div class="dist-detail" id="dist-detail"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ EXPORT MODAL ══ -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Export Data</div>
+      <button class="modal-close" onclick="closeExport()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="export-section">
+        <div class="export-section-title">Format</div>
+        <div class="export-options">
+          <div class="export-opt selected" data-fmt="csv" onclick="selectFmt(this,'csv')">
+            <div class="export-opt-icon" style="background:rgba(0,212,255,.1);color:var(--cyan)">⊞</div>
+            <div><div class="export-opt-label">CSV</div><div class="export-opt-desc">Spreadsheet compatible</div></div>
+          </div>
+          <div class="export-opt" data-fmt="json" onclick="selectFmt(this,'json')">
+            <div class="export-opt-icon" style="background:rgba(170,85,255,.1);color:var(--purple)">{}</div>
+            <div><div class="export-opt-label">JSON</div><div class="export-opt-desc">Raw structured data</div></div>
+          </div>
+          <div class="export-opt" data-fmt="pdf" onclick="selectFmt(this,'pdf')">
+            <div class="export-opt-icon" style="background:rgba(255,51,68,.1);color:var(--red)">⬡</div>
+            <div><div class="export-opt-label">PDF Report</div><div class="export-opt-desc">Formatted summary</div></div>
+          </div>
+          <div class="export-opt" data-fmt="geojson" onclick="selectFmt(this,'geojson')">
+            <div class="export-opt-icon" style="background:rgba(0,255,136,.1);color:var(--green)">◉</div>
+            <div><div class="export-opt-label">GeoJSON</div><div class="export-opt-desc">Map / GIS systems</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="export-section">
+        <div class="export-section-title">Filters</div>
+        <div class="export-filter-row">
+          <select class="export-select" id="ex-severity">
+            <option value="all">All Severities</option>
+            <option value="critical">Critical only</option>
+            <option value="high">High only</option>
+            <option value="medium">Medium only</option>
+            <option value="low">Low only</option>
+          </select>
+          <select class="export-select" id="ex-status">
+            <option value="all">All Statuses</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            <option value="DISPATCHED">Dispatched</option>
+            <option value="REVIEW">Review</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
+          <select class="export-select" id="ex-district"><option value="all">All Districts</option></select>
+        </div>
+        <div style="font-size:10px;color:var(--text2);margin-bottom:8px;font-family:'Share Tech Mono',monospace">
+          Records matching filter: <span id="ex-count" style="color:var(--cyan)">0</span>
+        </div>
+      </div>
+      <div class="export-section">
+        <div class="export-section-title">Preview (first 5 records)</div>
+        <div class="export-preview" id="ex-preview"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-info" id="ex-footer-info">0 records · CSV format</div>
+      <div style="display:flex;gap:7px">
+        <button class="btn-cancel" onclick="closeExport()">Cancel</button>
+        <button class="btn-export" onclick="doExport()">⬇ Download</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="export-toast" id="export-toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// SHARED DATA
+// ═══════════════════════════════════════════════════
+const TN_DISTRICTS_MAP=[
+  {name:"Chennai",cx:260,cy:52,path:"M245,40 L270,38 L275,55 L265,68 L248,65 L240,50 Z"},
+  {name:"Tiruvallur",cx:220,cy:45,path:"M195,30 L245,28 L248,50 L240,58 L195,55 Z"},
+  {name:"Kanchipuram",cx:230,cy:80,path:"M200,60 L248,62 L250,92 L220,98 L198,82 Z"},
+  {name:"Chengalpattu",cx:240,cy:110,path:"M210,95 L252,92 L255,128 L228,132 L206,115 Z"},
+  {name:"Vellore",cx:178,cy:55,path:"M148,38 L198,36 L200,72 L175,78 L145,62 Z"},
+  {name:"Ranipet",cx:155,cy:42,path:"M128,28 L155,26 L160,58 L148,65 L122,50 Z"},
+  {name:"Tirupattur",cx:165,cy:72,path:"M140,60 L180,58 L182,85 L162,90 L138,78 Z"},
+  {name:"Krishnagiri",cx:152,cy:100,path:"M122,85 L180,82 L182,115 L155,120 L118,108 Z"},
+  {name:"Dharmapuri",cx:135,cy:130,path:"M105,115 L165,112 L168,148 L138,152 L102,140 Z"},
+  {name:"Salem",cx:148,cy:162,path:"M112,148 L178,145 L180,180 L148,185 L108,172 Z"},
+  {name:"Namakkal",cx:162,cy:192,path:"M132,180 L192,178 L195,210 L165,215 L128,202 Z"},
+  {name:"Erode",cx:118,cy:185,path:"M88,170 L140,168 L142,202 L115,208 L85,195 Z"},
+  {name:"Tiruppur",cx:130,cy:215,path:"M100,202 L160,200 L162,232 L133,237 L97,222 Z"},
+  {name:"Coimbatore",cx:100,cy:245,path:"M68,228 L132,226 L135,265 L103,270 L65,255 Z"},
+  {name:"The Nilgiris",cx:85,cy:200,path:"M60,185 L112,183 L115,218 L87,223 L57,208 Z"},
+  {name:"Tiruvannamalai",cx:205,cy:120,path:"M178,105 L232,103 L235,138 L208,143 L175,128 Z"},
+  {name:"Viluppuram",cx:225,cy:148,path:"M195,133 L255,130 L258,165 L228,170 L192,155 Z"},
+  {name:"Kallakurichi",cx:200,cy:178,path:"M170,163 L230,161 L232,196 L202,201 L167,186 Z"},
+  {name:"Cuddalore",cx:258,cy:158,path:"M238,143 L278,141 L280,175 L260,180 L235,165 Z"},
+  {name:"Perambalur",cx:180,cy:208,path:"M152,195 L208,192 L210,225 L182,230 L149,215 Z"},
+  {name:"Ariyalur",cx:205,cy:235,path:"M178,220 L232,218 L235,252 L207,257 L175,242 Z"},
+  {name:"Thanjavur",cx:220,cy:268,path:"M192,253 L248,250 L250,285 L222,290 L189,275 Z"},
+  {name:"Tiruvarur",cx:245,cy:295,path:"M218,280 L272,278 L274,312 L246,317 L215,302 Z"},
+  {name:"Nagapattinam",cx:265,cy:320,path:"M238,308 L292,305 L294,338 L266,343 L235,328 Z"},
+  {name:"Mayiladuthurai",cx:248,cy:308,path:"M222,295 L275,292 L277,322 L250,327 L219,312 Z"},
+  {name:"Tiruchirapalli",cx:178,cy:248,path:"M148,232 L208,230 L210,265 L180,270 L145,255 Z"},
+  {name:"Karur",cx:152,cy:232,path:"M122,218 L182,215 L185,248 L155,253 L119,238 Z"},
+  {name:"Dindigul",cx:148,cy:272,path:"M118,257 L178,254 L180,290 L150,295 L115,280 Z"},
+  {name:"Madurai",cx:175,cy:308,path:"M145,292 L205,290 L207,325 L177,330 L142,315 Z"},
+  {name:"Sivaganga",cx:210,cy:328,path:"M182,312 L238,310 L240,345 L212,350 L179,335 Z"},
+  {name:"Ramanathapuram",cx:228,cy:358,path:"M198,342 L258,340 L260,375 L230,380 L195,365 Z"},
+  {name:"Virudhunagar",cx:188,cy:348,path:"M158,332 L218,330 L220,365 L190,370 L155,355 Z"},
+  {name:"Tenkasi",cx:148,cy:368,path:"M118,352 L178,350 L180,385 L150,390 L115,375 Z"},
+  {name:"Tirunelveli",cx:168,cy:388,path:"M138,372 L198,370 L200,405 L170,410 L135,395 Z"},
+  {name:"Thoothukudi",cx:205,cy:392,path:"M178,377 L232,374 L234,410 L206,415 L175,400 Z"},
+  {name:"Kanyakumari",cx:165,cy:420,path:"M140,408 L190,405 L192,435 L165,440 L137,425 Z"},
+  {name:"Pudukkottai",cx:215,cy:292,path:"M188,277 L242,275 L244,308 L216,313 L185,298 Z"},
+];
+const TN_DISTRICT_NAMES=TN_DISTRICTS_MAP.map(d=>d.name);
+const INCIDENT_TYPES=["Repeat Offender Tag","Political Defacement","Large Mural Vandalism","Paint Throw","Gang Territory Mark","Obscene Content","Public Art Damage","Monument Defacement","Commercial Vandalism","Infrastructure Tag"];
+const SURFACES=["Bridge Structure","Public Wall","Metro Station","Bus Stand","Temple Compound","School Boundary","Road Underpass","Railway Overbridge","Market Area","Government Building"];
+const AREAS=["Small (<1m²)","Medium (1–5m²)","Large (5–10m²)","Very Large (>10m²)"];
+const SEVERITIES=["low","medium","high","critical"];
+const STATUSES=["UNASSIGNED","DISPATCHED","RESOLVED","REVIEW"];
+const AI_TAGS=["spray_tag","political_text","mural","throw_up","stencil","marker_tag","gang_symbol","obscenity","faded_old","fresh_wet"];
+const SEV_COLORS={critical:'#ff3344',high:'#ffaa00',medium:'#aa55ff',low:'#00ff88',none:'#263050'};
+const SEV_LABELS={critical:'CRITICAL',high:'HIGH',medium:'MEDIUM',low:'LOW',none:'CLEAR'};
+
+function ri(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function ch(arr){return arr[ri(0,arr.length-1)];}
+
+let incidents=[];
+let incCounter=1000;
+
+function genIncident(isNew=false){
+  incCounter++;
+  const distObj=ch(TN_DISTRICTS_MAP);
+  const sev=isNew?ch(["high","critical"]):ch(SEVERITIES);
+  const ago=isNew?ri(5,60):ri(1,180);
+  const agoStr=ago<60?ago+'s ago':Math.floor(ago/60)+'m ago';
+  const conf=ri(72,98);
+  const tags=[...AI_TAGS].sort(()=>Math.random()-.5).slice(0,ri(2,4));
+  const h=ri(6,23).toString().padStart(2,'0');
+  const m=ri(0,59).toString().padStart(2,'0');
+  const s=ri(0,59).toString().padStart(2,'0');
+  const daysAgo=ri(0,6);
+  return{
+    id:`INC-${incCounter}`,cam:`CAM-${String(ri(1,15)).padStart(3,'0')}`,
+    type:ch(INCIDENT_TYPES),district:distObj.name,
+    severity:sev,status:ch(STATUSES),
+    timeAgo:agoStr,confidence:conf,
+    surface:ch(SURFACES),area:ch(AREAS),
+    detectedAt:`${h}:${m}:${s}`,tags,
+    cx:distObj.cx+ri(-4,4),cy:distObj.cy+ri(-4,4),daysAgo
+  };
+}
+
+for(let i=0;i<38;i++) incidents.push(genIncident());
+incidents.sort((a,b)=>({critical:0,high:1,medium:2,low:3}[a.severity]-{critical:0,high:1,medium:2,low:3}[b.severity]));
+
+// ═══════════════════════════════════════════════════
+// LIVE
+// ═══════════════════════════════════════════════════
+let isLive=true, liveInterval=null;
+function toggleLive(){
+  isLive=!isLive;
+  const btn=document.getElementById('live-btn');
+  document.getElementById('live-label').textContent=isLive?'LIVE':'PAUSED';
+  btn.classList.toggle('paused',!isLive);
+  isLive?startLive():clearInterval(liveInterval);
+}
+function startLive(){
+  clearInterval(liveInterval);
+  liveInterval=setInterval(()=>{
+    if(incidents.length>48) incidents.pop();
+    const n=genIncident(true);
+    n.timeAgo='just now';
+    incidents.unshift(n);
+    updateStats();
+    renderList();
+    renderMap();
+    if(document.getElementById('view-analytics').classList.contains('active')) refreshAnalytics();
+    if(document.getElementById('view-districts').classList.contains('active') && activeDistrict) selectDistrict(activeDistrict);
+  },9000);
+}
+
+// ═══════════════════════════════════════════════════
+// VIEW SWITCHING
+// ═══════════════════════════════════════════════════
+function showView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.tb-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('btn-'+v).classList.add('active');
+  if(v==='analytics') setTimeout(refreshAnalytics,50);
+  if(v==='incidents') setTimeout(renderMap,50);
+  if(v==='districts') renderDistrictList(document.getElementById('dist-search').value);
+}
+
+// ═══════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════
+function updateStats(){
+  const total=incidents.length;
+  const unassigned=incidents.filter(i=>i.status==='UNASSIGNED').length;
+  const hc=incidents.filter(i=>i.severity==='high'||i.severity==='critical').length;
+  const resolved=incidents.filter(i=>i.status==='RESOLVED').length;
+  const rate=total>0?Math.round(((total-unassigned)/total)*100):0;
+  document.getElementById('st-total').textContent=total;
+  document.getElementById('st-unassigned').textContent=unassigned;
+  document.getElementById('st-highcrit').textContent=hc;
+  document.getElementById('st-resolved').textContent=resolved;
+  document.getElementById('st-rate').innerHTML=rate+'<span style="font-size:15px">%</span>';
+}
+
+// ═══════════════════════════════════════════════════
+// MAP
+// ═══════════════════════════════════════════════════
+function getDistrictCounts(){const c={};incidents.forEach(i=>{c[i.district]=(c[i.district]||0)+1;});return c;}
+function renderMap(){
+  const svg=document.getElementById('tn-map');
+  if(!svg) return;
+  svg.setAttribute('viewBox','0 0 340 460');
+  svg.innerHTML='';
+  const counts=getDistrictCounts();
+  const tooltip=document.getElementById('map-tooltip');
+  const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML=`<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0L0 0 0 20" fill="none" stroke="#1a2030" stroke-width="0.5"/></pattern>`;
+  svg.appendChild(defs);
+  const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  bg.setAttribute('width','340');bg.setAttribute('height','460');bg.setAttribute('fill','url(#grid)');
+  svg.appendChild(bg);
+  TN_DISTRICTS_MAP.forEach(d=>{
+    const cnt=counts[d.name]||0;
+    let fill='#141820',stroke='#263050';
+    if(cnt>=3){fill='rgba(255,51,68,.18)';stroke='#ff3344';}
+    else if(cnt===2){fill='rgba(255,170,0,.15)';stroke='#ffaa00';}
+    else if(cnt===1){fill='rgba(170,85,255,.15)';stroke='#aa55ff';}
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.style.cursor='pointer';
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',d.path);p.setAttribute('fill',fill);p.setAttribute('stroke',stroke);p.setAttribute('stroke-width','0.8');
+    g.appendChild(p);
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',d.cx);t.setAttribute('y',d.cy);t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','middle');
+    t.setAttribute('font-size','5');t.setAttribute('fill','#4a5570');t.setAttribute('font-family','Rajdhani,sans-serif');t.setAttribute('font-weight','600');
+    t.textContent=d.name.length>10?d.name.split(' ')[0]:d.name;
+    g.appendChild(t);
+    g.addEventListener('mouseenter',(e)=>{
+      p.setAttribute('fill',cnt>=3?'rgba(255,51,68,.35)':cnt===2?'rgba(255,170,0,.3)':cnt===1?'rgba(170,85,255,.3)':'rgba(26,32,48,.8)');
+      document.getElementById('tt-name').textContent=d.name;
+      document.getElementById('tt-inc').textContent=cnt||'0';
+      document.getElementById('tt-sev').textContent=cnt>=3?'CRITICAL':cnt===2?'HIGH':cnt===1?'MEDIUM':'CLEAR';
+      tooltip.style.display='block';
+    });
+    g.addEventListener('mousemove',(e)=>{
+      const r=svg.getBoundingClientRect();
+      tooltip.style.left=(e.clientX-r.left+10)+'px';
+      tooltip.style.top=(e.clientY-r.top-10)+'px';
+    });
+    g.addEventListener('mouseleave',()=>{p.setAttribute('fill',fill);tooltip.style.display='none';});
+    g.addEventListener('click',()=>{
+      // Navigate to district view
+      showView('districts');
+      setTimeout(()=>selectDistrict(d.name),80);
+    });
+    svg.appendChild(g);
+  });
+  incidents.filter(i=>i.status!=='RESOLVED').forEach(inc=>{
+    const col=SEV_COLORS[inc.severity]||'#00d4ff';
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.style.cursor='pointer';
+    const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    ring.setAttribute('cx',inc.cx);ring.setAttribute('cy',inc.cy);ring.setAttribute('r','5');
+    ring.setAttribute('fill','none');ring.setAttribute('stroke',col);ring.setAttribute('stroke-width','1');ring.setAttribute('opacity','0.4');
+    const a1=document.createElementNS('http://www.w3.org/2000/svg','animate');
+    a1.setAttribute('attributeName','r');a1.setAttribute('values','3;10;3');a1.setAttribute('dur','2.5s');a1.setAttribute('repeatCount','indefinite');
+    const a2=document.createElementNS('http://www.w3.org/2000/svg','animate');
+    a2.setAttribute('attributeName','opacity');a2.setAttribute('values','0.5;0;0.5');a2.setAttribute('dur','2.5s');a2.setAttribute('repeatCount','indefinite');
+    ring.appendChild(a1);ring.appendChild(a2);g.appendChild(ring);
+    const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('cx',inc.cx);dot.setAttribute('cy',inc.cy);dot.setAttribute('r','3.5');
+    dot.setAttribute('fill',col);dot.setAttribute('stroke','#0a0c0f');dot.setAttribute('stroke-width','1');
+    g.appendChild(dot);
+    g.addEventListener('click',()=>selectIncident(inc.id));
+    svg.appendChild(g);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// INCIDENT LIST
+// ═══════════════════════════════════════════════════
+let activeFilter='all', activeIncidentId=null;
+function renderList(){
+  const list=document.getElementById('incident-list');
+  const order={critical:0,high:1,medium:2,low:3};
+  let f=[...incidents];
+  if(activeFilter==='unresolved') f=f.filter(i=>i.status!=='RESOLVED');
+  else if(activeFilter!=='all') f=f.filter(i=>i.severity===activeFilter);
+  f.sort((a,b)=>order[a.severity]-order[b.severity]);
+  document.getElementById('inc-count').textContent=f.length+' incidents';
+  list.innerHTML='';
+  f.forEach(inc=>{
+    const sc={critical:'sev-critical',high:'sev-high',medium:'sev-medium',low:'sev-low'}[inc.severity];
+    const stc={UNASSIGNED:'st-unassigned',REVIEW:'st-review',DISPATCHED:'st-dispatched',RESOLVED:'st-resolved'}[inc.status];
+    const div=document.createElement('div');
+    div.className='inc-item'+(inc.id===activeIncidentId?' active':'');
+    div.innerHTML=`<div class="inc-top"><div style="display:flex;align-items:center;gap:5px"><span class="inc-id">${inc.id}</span><span class="severity-tag ${sc}">${inc.severity}</span></div><span class="inc-time">${inc.timeAgo}</span></div><div class="inc-title">${inc.type}</div><div class="inc-meta">${inc.cam} · ${inc.district}<span class="status-tag ${stc}">${inc.status}</span></div>`;
+    div.addEventListener('click',()=>selectIncident(inc.id));
+    list.appendChild(div);
+  });
+}
+
+function selectIncident(id){
+  activeIncidentId=id;
+  const inc=incidents.find(i=>i.id===id);
+  if(!inc) return;
+  document.getElementById('d-id').textContent=`${inc.id} · ${inc.cam}`;
+  document.getElementById('d-title').textContent=inc.type;
+  document.getElementById('d-loc').textContent=`${inc.district} District`;
+  document.getElementById('d-conf').textContent=inc.confidence+'%';
+  document.getElementById('d-conf-bar').style.width=inc.confidence+'%';
+  document.getElementById('d-conf-feed').textContent=inc.confidence+'%';
+  const sevCols={critical:'var(--red)',high:'var(--amber)',medium:'var(--purple)',low:'var(--green)'};
+  const se=document.getElementById('d-sev');
+  se.textContent=inc.severity[0].toUpperCase()+inc.severity.slice(1);
+  se.style.color=sevCols[inc.severity];
+  document.getElementById('d-status').textContent=inc.status;
+  document.getElementById('d-surface').textContent=inc.surface;
+  document.getElementById('d-area').textContent=inc.area;
+  document.getElementById('d-time').textContent=inc.detectedAt;
+  document.getElementById('d-district').textContent=inc.district;
+  document.getElementById('d-cam').textContent=inc.cam;
+  const tc=['var(--cyan)','var(--purple)','var(--amber)','var(--green)'];
+  document.getElementById('d-tags').innerHTML=inc.tags.map((t,i)=>`<span style="background:var(--bg4);border:1px solid var(--border2);border-radius:2px;padding:3px 8px;font-size:10px;font-family:'Share Tech Mono',monospace;color:${tc[i%4]}">${t}</span>`).join('');
+  document.querySelectorAll('.sa-btn').forEach(b=>b.classList.toggle('active-btn',b.textContent.trim().toUpperCase()===inc.status));
+  renderList();
+}
+
+function updateStatus(btn,status){
+  if(!activeIncidentId) return;
+  const inc=incidents.find(i=>i.id===activeIncidentId);
+  if(!inc) return;
+  inc.status=status;
+  document.getElementById('d-status').textContent=status;
+  document.querySelectorAll('.sa-btn').forEach(b=>b.classList.toggle('active-btn',b.textContent.trim().toUpperCase()===status));
+  updateStats();
+  renderList();
+  renderMap();
+}
+
+document.querySelectorAll('.filt').forEach(f=>{
+  f.addEventListener('click',()=>{
+    document.querySelectorAll('.filt').forEach(x=>x.classList.remove('active'));
+    f.classList.add('active');
+    activeFilter=f.dataset.f;
+    renderList();
+  });
+});
+
+// ═══════════════════════════════════════════════════
+// ANALYTICS CHARTS
+// ═══════════════════════════════════════════════════
+let chartSeverity=null,chartStatus=null,chartTimeline=null,chartSurface=null;
+function refreshAnalytics(){
+  const now=new Date();
+  document.getElementById('a-timestamp').textContent=now.toTimeString().slice(0,8);
+  const critical=incidents.filter(i=>i.severity==='critical'&&i.status!=='RESOLVED').length;
+  const total=incidents.length;
+  const unassigned=incidents.filter(i=>i.status==='UNASSIGNED').length;
+  const rate=total>0?Math.round(((total-unassigned)/total)*100):0;
+  const avgConf=total>0?Math.round(incidents.reduce((s,i)=>s+i.confidence,0)/total):0;
+  document.getElementById('a-total').textContent=total;
+  document.getElementById('a-critical').textContent=critical;
+  document.getElementById('a-rrate').textContent=rate+'%';
+  document.getElementById('a-avgconf').textContent=avgConf+'%';
+  buildSeverityChart();buildStatusChart();buildTimelineChart();buildSurfaceChart();
+  buildTopDistricts();buildTypeTrends();buildHeatmap();
+}
+function buildSeverityChart(){
+  const counts={critical:0,high:0,medium:0,low:0};
+  incidents.forEach(i=>counts[i.severity]++);
+  const data=[counts.critical,counts.high,counts.medium,counts.low];
+  if(chartSeverity){chartSeverity.data.datasets[0].data=data;chartSeverity.update();return;}
+  chartSeverity=new Chart(document.getElementById('chart-severity'),{
+    type:'doughnut',
+    data:{labels:['Critical','High','Medium','Low'],datasets:[{data,backgroundColor:['#ff3344','#ffaa00','#aa55ff','#00ff88'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false}}}
+  });
+}
+function buildStatusChart(){
+  const counts={UNASSIGNED:0,DISPATCHED:0,REVIEW:0,RESOLVED:0};
+  incidents.forEach(i=>{counts[i.status]=(counts[i.status]||0)+1;});
+  const data=[counts.UNASSIGNED,counts.DISPATCHED,counts.REVIEW,counts.RESOLVED];
+  if(chartStatus){chartStatus.data.datasets[0].data=data;chartStatus.update();return;}
+  chartStatus=new Chart(document.getElementById('chart-status'),{
+    type:'doughnut',
+    data:{labels:['Unassigned','Dispatched','Review','Resolved'],datasets:[{data,backgroundColor:['#ff3344','#00d4ff','#ffaa00','#00ff88'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false}}}
+  });
+}
+function buildTimelineChart(){
+  const hours=Array.from({length:24},(_,i)=>i);
+  const counts=hours.map(()=>ri(0,6));
+  const labels=hours.map(h=>h.toString().padStart(2,'0')+':00');
+  const colors=counts.map(v=>v>=5?'#ff3344':v>=3?'#ffaa00':'#00d4ff');
+  if(chartTimeline){chartTimeline.data.datasets[0].data=counts;chartTimeline.data.datasets[0].backgroundColor=colors;chartTimeline.update();return;}
+  chartTimeline=new Chart(document.getElementById('chart-timeline'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Incidents',data:counts,backgroundColor:colors,borderRadius:2,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#4a5570',font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:12},grid:{color:'#1e2840'}},y:{ticks:{color:'#4a5570',font:{size:9}},grid:{color:'#1e2840'},beginAtZero:true}}}
+  });
+}
+function buildSurfaceChart(){
+  const counts={};incidents.forEach(i=>{counts[i.surface]=(counts[i.surface]||0)+1;});
+  const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  const labels=sorted.map(e=>e[0]);const data=sorted.map(e=>e[1]);
+  if(chartSurface){chartSurface.data.labels=labels;chartSurface.data.datasets[0].data=data;chartSurface.update();return;}
+  chartSurface=new Chart(document.getElementById('chart-surface'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Count',data,backgroundColor:'rgba(0,212,255,.3)',borderColor:'#00d4ff',borderWidth:1,borderRadius:2}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#4a5570',font:{size:9}},grid:{color:'#1e2840'},beginAtZero:true},y:{ticks:{color:'#7a8aaa',font:{size:9}},grid:{display:false}}}}
+  });
+}
+function buildTopDistricts(){
+  const counts={};incidents.forEach(i=>{counts[i.district]=(counts[i.district]||0)+1;});
+  const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max=sorted[0]?sorted[0][1]:1;
+  document.getElementById('top-districts').innerHTML=sorted.map(([name,cnt])=>`
+    <div class="dist-row-a"><div class="dist-name-a" title="${name}">${name}</div><div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${Math.round((cnt/max)*100)}%"></div></div><div class="dist-count-a">${cnt}</div></div>`).join('');
+}
+function buildTypeTrends(){
+  const counts={};incidents.forEach(i=>{counts[i.type]=(counts[i.type]||0)+1;});
+  const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  const max=sorted[0]?sorted[0][1]:1;
+  const barColors=['#ff3344','#ff3344','#ffaa00','#ffaa00','#aa55ff','#aa55ff','#00d4ff','#00d4ff','#00ff88','#00ff88'];
+  document.getElementById('type-trends').innerHTML=sorted.map(([name,cnt],i)=>`
+    <div class="trend-row"><div class="trend-type">${name}</div><div class="trend-bar-bg"><div class="trend-bar-fill" style="width:${Math.round((cnt/max)*100)}%;background:${barColors[i%barColors.length]}"></div></div><div class="trend-count">${cnt}</div></div>`).join('');
+}
+function buildHeatmap(){
+  const el=document.getElementById('heatmap-bars');
+  const vals=Array.from({length:24},()=>ri(0,8));
+  const maxV=Math.max(...vals);
+  el.innerHTML=vals.map((v,i)=>{
+    const h=Math.max(8,Math.round((v/maxV)*80));
+    const col=v>=6?'#ff3344':v>=4?'#ffaa00':v>=2?'#00d4ff':'#263050';
+    return`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px"><div style="width:100%;height:${h}px;background:${col};border-radius:2px 2px 0 0;min-width:4px"></div><div style="font-size:8px;color:#4a5570;font-family:Share Tech Mono,monospace">${i.toString().padStart(2,'0')}</div></div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// DISTRICT VIEW
+// ═══════════════════════════════════════════════════
+let activeDistrict=null;
+let districtCharts={};
+
+function getDistrictStats(name){
+  const incs=incidents.filter(i=>i.district===name);
+  const bySev={critical:0,high:0,medium:0,low:0};
+  const byStatus={UNASSIGNED:0,DISPATCHED:0,REVIEW:0,RESOLVED:0};
+  const byType={},bySurface={},byDay={};
+  incs.forEach(i=>{
+    bySev[i.severity]++;
+    byStatus[i.status]=(byStatus[i.status]||0)+1;
+    byType[i.type]=(byType[i.type]||0)+1;
+    bySurface[i.surface]=(bySurface[i.surface]||0)+1;
+    byDay[i.daysAgo]=(byDay[i.daysAgo]||0)+1;
+  });
+  const maxSev=bySev.critical>0?'critical':bySev.high>0?'high':bySev.medium>0?'medium':bySev.low>0?'low':'none';
+  const avgConf=incs.length>0?Math.round(incs.reduce((s,i)=>s+i.confidence,0)/incs.length):0;
+  const unassigned=byStatus.UNASSIGNED||0;
+  const resolved=byStatus.RESOLVED||0;
+  const resRate=incs.length>0?Math.round((1-unassigned/incs.length)*100):100;
+  return{incs,bySev,byStatus,byType,bySurface,byDay,maxSev,avgConf,unassigned,resolved,resRate,total:incs.length};
+}
+
+const SEV_TAG_STYLES={
+  critical:'background:rgba(255,51,68,.12);color:#ff3344;border:1px solid rgba(255,51,68,.3)',
+  high:'background:rgba(255,170,0,.12);color:#ffaa00;border:1px solid rgba(255,170,0,.3)',
+  medium:'background:rgba(170,85,255,.12);color:#aa55ff;border:1px solid rgba(170,85,255,.3)',
+  low:'background:rgba(0,255,136,.1);color:#00ff88;border:1px solid rgba(0,255,136,.25)',
+  none:'background:rgba(38,48,80,.5);color:#4a5570;border:1px solid #263050'
+};
+
+function renderDistrictList(filter=''){
+  const list=document.getElementById('district-list');
+  const distStats=TN_DISTRICT_NAMES.map(d=>({name:d,...getDistrictStats(d)})).sort((a,b)=>b.total-a.total);
+  const filtered=filter?distStats.filter(d=>d.name.toLowerCase().includes(filter.toLowerCase())):distStats;
+  document.getElementById('dist-count').textContent=filtered.length;
+  list.innerHTML='';
+  filtered.forEach(d=>{
+    const div=document.createElement('div');
+    div.className='d-item'+(d.name===activeDistrict?' active':'');
+    const dpCls=d.maxSev==='critical'?'dp-c':d.maxSev==='high'?'dp-h':d.maxSev==='medium'?'dp-m':d.maxSev==='low'?'dp-l':'dp-n';
+    div.innerHTML=`<div><div class="d-name">${d.name}</div><div class="d-meta">${d.total} incident${d.total!==1?'s':''} · ${d.unassigned} unassigned</div></div>
+    <div class="d-badges"><span class="d-pill ${dpCls}">${SEV_LABELS[d.maxSev]}</span>${d.unassigned>0?`<span style="font-size:9px;font-family:monospace;color:var(--red);font-weight:700">${d.unassigned}⚠</span>`:''}</div>`;
+    div.onclick=()=>selectDistrict(d.name);
+    list.appendChild(div);
+  });
+}
+
+function filterDistricts(v){renderDistrictList(v);}
+
+function clearDistrictSelection(){
+  activeDistrict=null;
+  document.getElementById('dist-no-sel').style.display='flex';
+  document.getElementById('dist-detail').classList.remove('show');
+  document.getElementById('dist-clear-btn').style.display='none';
+  document.getElementById('dist-breadcrumb').innerHTML='TN STATE &rsaquo; <span>SELECT A DISTRICT</span>';
+  Object.values(districtCharts).forEach(c=>{try{c.destroy();}catch(e){}});
+  districtCharts={};
+  renderDistrictList(document.getElementById('dist-search').value);
+}
+
+function selectDistrict(name){
+  activeDistrict=name;
+  const s=getDistrictStats(name);
+  document.getElementById('dist-no-sel').style.display='none';
+  document.getElementById('dist-clear-btn').style.display='block';
+  document.getElementById('dist-breadcrumb').innerHTML=`TN STATE &rsaquo; <span>${name.toUpperCase()}</span>`;
+  Object.values(districtCharts).forEach(c=>{try{c.destroy();}catch(e){}});
+  districtCharts={};
+  renderDistrictList(document.getElementById('dist-search').value);
+
+  const typeEntries=Object.entries(s.byType).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const surfEntries=Object.entries(s.bySurface).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxType=typeEntries[0]?typeEntries[0][1]:1;
+  const maxSurf=surfEntries[0]?surfEntries[0][1]:1;
+  const dayBars=Array.from({length:7},(_,i)=>s.byDay[i]||0);
+  const maxDay=Math.max(...dayBars,1);
+  const dayBarHTML=dayBars.map((v,i)=>{
+    const h=Math.max(4,Math.round((v/maxDay)*56));
+    const col=v===0?'#1a2030':v>=3?'#ff3344':v>=2?'#ffaa00':'#00d4ff';
+    const lbl=i===0?'Today':i===1?'Yest':i+'d';
+    return`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px"><div style="width:100%;height:${h}px;background:${col};border-radius:2px 2px 0 0"></div><div style="font-size:8px;color:var(--text3);font-family:monospace">${lbl}</div></div>`;
+  }).join('');
+
+  const det=document.getElementById('dist-detail');
+  det.classList.add('show');
+  det.innerHTML=`
+  <div class="dist-hdr">
+    <div>
+      <div class="dist-title">${name}</div>
+      <div class="dist-subtitle">Tamil Nadu · CAM Network Active · ${s.total} incident${s.total!==1?'s':''} total</div>
+    </div>
+    <span class="dist-sev-badge" style="${SEV_TAG_STYLES[s.maxSev]}">${SEV_LABELS[s.maxSev]}</span>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-num" style="color:var(--cyan)">${s.total}</div><div class="kpi-lbl">Total</div></div>
+    <div class="kpi"><div class="kpi-num" style="color:var(--red)">${s.unassigned}</div><div class="kpi-lbl">Unassigned</div></div>
+    <div class="kpi"><div class="kpi-num" style="color:var(--green)">${s.resRate}%</div><div class="kpi-lbl">Response Rate</div></div>
+    <div class="kpi"><div class="kpi-num" style="color:var(--amber)">${s.avgConf}%</div><div class="kpi-lbl">Avg Confidence</div></div>
+  </div>
+
+  ${s.total===0?`<div class="no-data" style="margin:50px 0;font-size:13px">No incidents recorded in ${name} district</div>`:`
+  <div class="d-charts-grid">
+    <div class="d-card">
+      <div class="d-card-title">Severity Breakdown</div>
+      <div class="donut-wrap">
+        <canvas id="d-sev-chart" width="130" height="130" style="max-width:130px;max-height:130px" role="img" aria-label="Severity donut"></canvas>
+        <div class="donut-center"><div class="donut-center-num" style="color:${SEV_COLORS[s.maxSev]}">${s.total}</div><div class="donut-center-lbl">TOTAL</div></div>
+      </div>
+      <div class="d-legend">
+        ${Object.entries(s.bySev).map(([sev,cnt])=>cnt>0?`<span><span class="d-legend-dot" style="background:${SEV_COLORS[sev]}"></span>${sev[0].toUpperCase()+sev.slice(1)}: ${cnt}</span>`:'').join('')}
+      </div>
+    </div>
+    <div class="d-card">
+      <div class="d-card-title">Status Distribution</div>
+      <div class="donut-wrap">
+        <canvas id="d-st-chart" width="130" height="130" style="max-width:130px;max-height:130px" role="img" aria-label="Status donut"></canvas>
+        <div class="donut-center"><div class="donut-center-num">${s.resolved}</div><div class="donut-center-lbl">RESOLVED</div></div>
+      </div>
+      <div class="d-legend">
+        <span><span class="d-legend-dot" style="background:#ff3344"></span>Unassigned: ${s.byStatus.UNASSIGNED||0}</span>
+        <span><span class="d-legend-dot" style="background:#00d4ff"></span>Dispatched: ${s.byStatus.DISPATCHED||0}</span>
+        <span><span class="d-legend-dot" style="background:#ffaa00"></span>Review: ${s.byStatus.REVIEW||0}</span>
+        <span><span class="d-legend-dot" style="background:#00ff88"></span>Resolved: ${s.byStatus.RESOLVED||0}</span>
+      </div>
+    </div>
+    <div class="d-card full">
+      <div class="d-card-title">Activity · Last 7 Days</div>
+      <div style="display:flex;gap:3px;align-items:flex-end;height:64px;margin-top:4px">${dayBarHTML}</div>
+    </div>
+    <div class="d-card">
+      <div class="d-card-title">Top Incident Types</div>
+      ${typeEntries.length>0?typeEntries.map(([t,c])=>`<div class="mini-bar-row"><div class="mini-bar-lbl" title="${t}">${t}</div><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${Math.round((c/maxType)*100)}%;background:var(--cyan)"></div></div><div class="mini-bar-cnt">${c}</div></div>`).join(''):'<div class="no-data">No data</div>'}
+    </div>
+    <div class="d-card">
+      <div class="d-card-title">Surface Types</div>
+      ${surfEntries.length>0?surfEntries.map(([t,c])=>`<div class="mini-bar-row"><div class="mini-bar-lbl" title="${t}">${t}</div><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${Math.round((c/maxSurf)*100)}%;background:var(--amber)"></div></div><div class="mini-bar-cnt">${c}</div></div>`).join(''):'<div class="no-data">No data</div>'}
+    </div>
+  </div>
+
+  <div class="d-card" style="margin-bottom:14px">
+    <div class="d-card-title">Recent Incidents — ${name}</div>
+    <table class="inc-table">
+      <thead><tr><th>ID</th><th>Type</th><th>Severity</th><th>Status</th><th>Conf.</th><th>Detected</th></tr></thead>
+      <tbody>
+      ${s.incs.slice(0,10).map(i=>`
+      <tr style="cursor:pointer" onclick="showView('incidents');setTimeout(()=>selectIncident('${i.id}'),80)">
+        <td style="font-family:monospace;color:var(--text2)">${i.id}</td>
+        <td>${i.type}</td>
+        <td><span class="sev-dot" style="background:${SEV_COLORS[i.severity]}"></span>${i.severity}</td>
+        <td style="font-size:10px;color:var(--text2)">${i.status}</td>
+        <td style="color:var(--amber)">${i.confidence}%</td>
+        <td style="font-family:monospace;color:var(--text3)">${i.detectedAt}</td>
+      </tr>`).join('')}
+      </tbody>
+    </table>
+    ${s.incs.length>10?`<div style="font-size:10px;color:var(--text3);padding:6px 8px">${s.incs.length-10} more incidents — use Incidents view for full list</div>`:''}
+  </div>
+  `}`;
+
+  if(s.total>0){
+    requestAnimationFrame(()=>{
+      const sc=document.getElementById('d-sev-chart');
+      const stc=document.getElementById('d-st-chart');
+      if(sc) districtCharts.sev=new Chart(sc,{type:'doughnut',data:{labels:['Critical','High','Medium','Low'],datasets:[{data:[s.bySev.critical,s.bySev.high,s.bySev.medium,s.bySev.low],backgroundColor:['#ff3344','#ffaa00','#aa55ff','#00ff88'],borderWidth:0,hoverOffset:3}]},options:{responsive:false,cutout:'65%',plugins:{legend:{display:false}}}});
+      if(stc) districtCharts.st=new Chart(stc,{type:'doughnut',data:{labels:['Unassigned','Dispatched','Review','Resolved'],datasets:[{data:[s.byStatus.UNASSIGNED||0,s.byStatus.DISPATCHED||0,s.byStatus.REVIEW||0,s.byStatus.RESOLVED||0],backgroundColor:['#ff3344','#00d4ff','#ffaa00','#00ff88'],borderWidth:0,hoverOffset:3}]},options:{responsive:false,cutout:'65%',plugins:{legend:{display:false}}}});
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════
+let selectedFmt='csv';
+function openExport(){
+  const sel=document.getElementById('ex-district');
+  sel.innerHTML='<option value="all">All Districts</option>';
+  [...new Set(incidents.map(i=>i.district))].sort().forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=d;sel.appendChild(o);});
+  updateExportPreview();
+  document.getElementById('export-modal').classList.add('open');
+  ['ex-severity','ex-status','ex-district'].forEach(id=>document.getElementById(id).addEventListener('change',updateExportPreview));
+}
+function closeExport(){document.getElementById('export-modal').classList.remove('open');}
+function selectFmt(el,fmt){
+  document.querySelectorAll('.export-opt').forEach(e=>e.classList.remove('selected'));
+  el.classList.add('selected');selectedFmt=fmt;updateExportPreview();
+}
+function getFilteredExport(){
+  const sev=document.getElementById('ex-severity').value;
+  const st=document.getElementById('ex-status').value;
+  const dist=document.getElementById('ex-district').value;
+  return incidents.filter(i=>{
+    if(sev!=='all'&&i.severity!==sev) return false;
+    if(st!=='all'&&i.status!==st) return false;
+    if(dist!=='all'&&i.district!==dist) return false;
+    return true;
+  });
+}
+function updateExportPreview(){
+  const filtered=getFilteredExport();
+  document.getElementById('ex-count').textContent=filtered.length;
+  document.getElementById('ex-footer-info').textContent=`${filtered.length} records · ${selectedFmt.toUpperCase()} format`;
+  const preview=filtered.slice(0,5);let text='';
+  if(selectedFmt==='csv'){
+    text='ID,CAM,TYPE,DISTRICT,SEVERITY,STATUS,CONFIDENCE,SURFACE,DETECTED\n';
+    text+=preview.map(i=>`${i.id},${i.cam},"${i.type}",${i.district},${i.severity},${i.status},${i.confidence}%,"${i.surface}",${i.detectedAt}`).join('\n');
+  }else if(selectedFmt==='json'){
+    text=JSON.stringify(preview.map(i=>({id:i.id,cam:i.cam,type:i.type,district:i.district,severity:i.severity,status:i.status,confidence:i.confidence,surface:i.surface,detectedAt:i.detectedAt})),null,2).slice(0,600)+'...';
+  }else if(selectedFmt==='pdf'){
+    text=`URBANSCAN GRAFFITI DETECTION REPORT\nGenerated: ${new Date().toLocaleString()}\nTotal Records: ${filtered.length}\n\n`+preview.map(i=>`[${i.severity.toUpperCase()}] ${i.id} - ${i.type}\n  District: ${i.district} | Status: ${i.status} | Conf: ${i.confidence}%`).join('\n\n');
+  }else{
+    const features=preview.map(i=>({type:"Feature",properties:{id:i.id,type:i.type,severity:i.severity,status:i.status},geometry:{type:"Point",coordinates:[78.65+Math.random()*2,11.12+Math.random()*3]}}));
+    text=JSON.stringify({type:"FeatureCollection",features},null,2).slice(0,600)+'...';
+  }
+  document.getElementById('ex-preview').textContent=text;
+}
+function doExport(){
+  const filtered=getFilteredExport();
+  let content='',filename='',mime='';
+  if(selectedFmt==='csv'){
+    content='ID,CAM,TYPE,DISTRICT,SEVERITY,STATUS,CONFIDENCE,SURFACE,AREA,DETECTED\n'+filtered.map(i=>`${i.id},${i.cam},"${i.type}",${i.district},${i.severity},${i.status},${i.confidence}%,"${i.surface}","${i.area}",${i.detectedAt}`).join('\n');
+    filename='urbanscan_incidents.csv';mime='text/csv';
+  }else if(selectedFmt==='json'){
+    content=JSON.stringify(filtered,null,2);filename='urbanscan_incidents.json';mime='application/json';
+  }else if(selectedFmt==='pdf'){
+    content=`URBANSCAN GRAFFITI DETECTION REPORT\nGenerated: ${new Date().toLocaleString()}\nState: Tamil Nadu | Total Records: ${filtered.length}\n${'─'.repeat(60)}\n\n`+filtered.map(i=>`[${i.severity.toUpperCase()}] ${i.id} — ${i.type}\n  District: ${i.district} | Camera: ${i.cam} | Status: ${i.status}\n  Surface: ${i.surface} | Area: ${i.area} | Confidence: ${i.confidence}%\n  Detected: ${i.detectedAt}\n  Tags: ${i.tags.join(', ')}`).join('\n\n');
+    filename='urbanscan_report.txt';mime='text/plain';
+  }else{
+    const features=filtered.map(i=>({type:"Feature",properties:{id:i.id,cam:i.cam,type:i.type,district:i.district,severity:i.severity,status:i.status,confidence:i.confidence,surface:i.surface,detectedAt:i.detectedAt},geometry:{type:"Point",coordinates:[parseFloat((78.65+Math.random()*2).toFixed(4)),parseFloat((11.12+Math.random()*3).toFixed(4))]}}));
+    content=JSON.stringify({type:"FeatureCollection",features},null,2);
+    filename='urbanscan_incidents.geojson';mime='application/json';
+  }
+  const blob=new Blob([content],{type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;a.click();
+  URL.revokeObjectURL(url);
+  closeExport();
+  showToast(`✓ Exported ${filtered.length} records as ${selectedFmt.toUpperCase()}`);
+}
+function showToast(msg){
+  const t=document.getElementById('export-toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ═══════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════
+function tick(){
+  const t=new Date().toTimeString().slice(0,8);
+  const el=document.getElementById('sync-time');
+  if(el) el.textContent=t;
+  const lat=(11.12+Math.random()*.01-.005).toFixed(2);
+  const lng=(78.65+Math.random()*.01-.005).toFixed(2);
+  const gr=document.getElementById('grid-ref');
+  if(gr) gr.textContent=`${lat}°N / ${lng}°E`;
+  const at=document.getElementById('a-timestamp');
+  if(at&&document.getElementById('view-analytics').classList.contains('active')) at.textContent=t;
+}
+setInterval(tick,1000);tick();
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+updateStats();
+renderList();
+renderMap();
+selectIncident(incidents[0].id);
+renderDistrictList();
+startLive();
+window.addEventListener('resize',()=>{
+  if(document.getElementById('view-incidents').classList.contains('active')) renderMap();
+});
+</script>
+</body>
+</html>

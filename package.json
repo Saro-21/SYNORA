@@ -1,0 +1,22 @@
+{
+  "name": "urbanscan-backend",
+  "version": "1.0.0",
+  "description": "URBANSCAN Graffiti Detection System — REST + WebSocket API",
+  "main": "urbanscan_backend.js",
+  "scripts": {
+    "start": "node urbanscan_backend.js",
+    "dev": "nodemon urbanscan_backend.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "uuid": "^9.0.0",
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
