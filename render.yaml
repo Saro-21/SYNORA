@@ -1,5 +1,5 @@
 services:
-  # ── Frontend (Static Site) ──────────────────────────────────────────────
+  # ── Frontend (Static Site on Render) ──────────────────────────────────────
   - type: web
     name: urbanscan-frontend
     runtime: static
@@ -14,13 +14,17 @@ services:
         sync: false
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
+      - key: VITE_API_BASE
+        sync: false
+      - key: VITE_WS_URL
+        sync: false
 
-  # ── Backend (Node.js Web Service) ──────────────────────────────────────
+  # ── Backend (Node.js Web Service on Render) ────────────────────────────────
   - type: web
     name: urbanscan-backend
     runtime: node
     buildCommand: npm install
-    startCommand: node urbanscan_backend.js
+    startCommand: node backend.js
     envVars:
       - key: MONGODB_URI
         sync: false
@@ -28,5 +32,11 @@ services:
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
       - key: PORT
         value: 10000
+      - key: NODE_ENV
+        value: production
