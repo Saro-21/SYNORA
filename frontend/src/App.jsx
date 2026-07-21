@@ -32,6 +32,38 @@ ChartJS.register(
 const API_BASE = 'http://localhost:3001/api';
 const WS_URL = 'ws://localhost:3001';
 
+// Full issue taxonomy — grouped for the Report Incident dropdown
+const ISSUE_CATEGORIES = {
+  'Infrastructure Issues': [
+    'Graffiti Vandalism',
+    'Public Property Damage',
+    'Broken Streetlights',
+    'Damaged Signboards',
+    'Damaged Traffic Signals',
+    'Road Cracks',
+    'Potholes',
+  ],
+  'Environmental Issues': [
+    'Illegal Dumping',
+    'Overflowing Dustbins',
+    'Waste Accumulation',
+    'Water Leakage',
+    'Drainage Problems',
+  ],
+  'Public Safety Issues': [
+    'Obstructed Roads',
+    'Infrastructure Hazards',
+    'Unsafe Public Areas',
+  ],
+  'Criminal Issues': [
+    'Crime (General)',
+    'Murder',
+    'Rape',
+  ],
+};
+
+const CRIMINAL_TYPES = ISSUE_CATEGORIES['Criminal Issues'];
+
 // Helper: fetch with Supabase JWT attached automatically
 async function authFetch(url, options = {}) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -74,7 +106,7 @@ export default function App() {
   const [reportPhone, setReportPhone] = useState('');
   const [reportDescription, setReportDescription] = useState('');
   const [reportSeverity, setReportSeverity] = useState('medium');
-  const [reportType, setReportType] = useState('Vandalism Offense');
+  const [reportType, setReportType] = useState('Graffiti Vandalism');
   const [reportPhoto, setReportPhoto] = useState(null);
   const [reportPhotoPreview, setReportPhotoPreview] = useState(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
@@ -120,6 +152,13 @@ export default function App() {
   const [analyticsData, setAnalyticsData] = useState(null);
   const [yoloResult, setYoloResult] = useState(null);
 
+  // Camera access state
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [cameraStream, setCameraStream] = useState(null);
+  const videoRef = useRef(null);
+  const [criticalAlert, setCriticalAlert] = useState(null); // { id, type, district, timestamp }
+
   const socketRef = useRef(null);
 
   // --- Clock Tick ---
@@ -159,6 +198,15 @@ export default function App() {
               });
               setNewFlashId(msg.payload.id);
               setTimeout(() => setNewFlashId(null), 1500);
+              // If criminal incident, trigger critical alert banner
+              if (['Crime (General)', 'Murder', 'Rape'].includes(msg.payload?.type) || msg.payload?.severity === 'critical') {
+                setCriticalAlert({
+                  id: msg.payload.id,
+                  type: msg.payload.type,
+                  district: msg.payload.district,
+                  timestamp: new Date().toLocaleTimeString(),
+                });
+              }
             }
           } else if (msg.type === 'STATS_UPDATE') {
             setStats(msg.payload);
@@ -259,6 +307,15 @@ export default function App() {
       setYoloResult(null);
     }
   }, [activeIncidentId]);
+
+  // Clean up camera stream when component unmounts or camera is deactivated
+  useEffect(() => {
+    return () => {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, [cameraStream]);
 
   // --- Status Update Handler ---
   const handleStatusChange = async (incId, newStatus) => {
@@ -441,6 +498,14 @@ export default function App() {
       const data = await res.json();
       if (data.success) {
         showToast('✓ Incident reported successfully!');
+        if (CRIMINAL_TYPES.includes(reportType)) {
+          setCriticalAlert({
+            id: data.incident?.id || 'NEW',
+            type: reportType,
+            district: reportPlace,
+            timestamp: new Date().toLocaleTimeString(),
+          });
+        }
         // Reset form
         setReportName('');
         setReportPhone('');
@@ -456,6 +521,43 @@ export default function App() {
       showToast('⚠️ Connection failed. Please try again.');
     } finally {
       setReportSubmitting(false);
+    }
+  };
+
+  const toggleCamera = async () => {
+    if (cameraActive) {
+      // Stop the stream
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        setCameraStream(null);
+      }
+      setCameraActive(false);
+      setCameraError('');
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        setCameraStream(stream);
+        setCameraActive(true);
+        setCameraError('');
+        // Attach stream to video element after render
+        setTimeout(() => {
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+            videoRef.current.play().catch(() => {});
+          }
+        }, 100);
+      } catch (err) {
+        setCameraError(
+          err.name === 'NotAllowedError'
+            ? 'Camera access denied. Please allow camera permissions in your browser.'
+            : err.name === 'NotFoundError'
+            ? 'No camera device found on this device.'
+            : `Camera error: ${err.message}`
+        );
+      }
     }
   };
 
@@ -802,13 +904,52 @@ export default function App() {
                       <span className="rec-dot"></span>REC
                     </div>
                   </div>
-                  <div className="feed-box" style={{ position: 'relative', overflow: 'hidden', height: '180px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px' }}>
-                    <div className="feed-scan"></div>
-                    <div className="feed-noise"></div>
-                    
+                  {/* Camera controls */}
+                  <div style={{ display: 'flex', gap: '6px', marginBottom: '6px', alignItems: 'center' }}>
+                    <button
+                      onClick={toggleCamera}
+                      style={{
+                        background: cameraActive ? 'rgba(255,51,68,0.15)' : 'rgba(0,212,255,0.1)',
+                        border: `1px solid ${cameraActive ? 'var(--red)' : 'var(--cyan)'}`,
+                        color: cameraActive ? 'var(--red)' : 'var(--cyan)',
+                        borderRadius: '3px',
+                        padding: '3px 10px',
+                        fontSize: '10px',
+                        fontFamily: "'Share Tech Mono', monospace",
+                        cursor: 'pointer',
+                        letterSpacing: '1px',
+                      }}
+                    >
+                      {cameraActive ? '⏹ STOP CAM' : '📷 LIVE CAM'}
+                    </button>
+                    {cameraError && (
+                      <span style={{ fontSize: '9px', color: 'var(--red)', fontFamily: "'Share Tech Mono', monospace" }}>
+                        {cameraError}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="feed-box" style={{ position: 'relative', overflow: 'hidden', height: '180px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', background: cameraActive ? '#000' : '#050709' }}>
+                    {/* Live camera video element */}
+                    {cameraActive && (
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }}
+                      />
+                    )}
+                    {!cameraActive && (
+                      <>
+                        <div className="feed-scan"></div>
+                        <div className="feed-noise"></div>
+                      </>
+                    )}
+
                     {/* YOLO Bounding Box Overlays */}
                     {yoloResult?.detections?.map((d, idx) => (
-                      <div 
+                      <div
                         key={idx}
                         className="yolo-bbox"
                         style={{
@@ -818,11 +959,11 @@ export default function App() {
                           width: `${d.bbox[2]}%`,
                           height: `${d.bbox[3]}%`,
                           border: d.crimeDetected ? '2px solid #ff3344' : '2px solid #00ff88',
-                          boxShadow: d.crimeDetected ? '0 0 10px rgba(255, 51, 68, 0.4)' : '0 0 10px rgba(0, 255, 136, 0.4)',
-                          zIndex: 15
+                          boxShadow: d.crimeDetected ? '0 0 10px rgba(255,51,68,0.4)' : '0 0 10px rgba(0,255,136,0.4)',
+                          zIndex: 15,
                         }}
                       >
-                        <span 
+                        <span
                           className="yolo-label"
                           style={{
                             position: 'absolute',
@@ -834,18 +975,18 @@ export default function App() {
                             fontFamily: "'Share Tech Mono', monospace",
                             padding: '1px 5px',
                             fontWeight: 'bold',
-                            whiteSpace: 'nowrap'
+                            whiteSpace: 'nowrap',
                           }}
                         >
-                          {d.class.toUpperCase()} [{Math.round(d.confidence)}%]
+                          {d.issueType || d.class.toUpperCase()} [{Math.round(d.confidence)}%]
                         </span>
                       </div>
                     ))}
 
-                    <div style={{ zIndex: 10, fontFamily: 'monospace', fontSize: '9px', opacity: 0.8, textShadow: '0 1px 4px #000' }}>
+                    <div style={{ zIndex: 10, fontFamily: 'monospace', fontSize: '9px', opacity: 0.8, textShadow: '0 1px 4px #000', position: 'relative' }}>
                       NODE ID: {activeIncident.cam} <br />
                       LAT: {activeIncident.coordinates?.[1] || '13.08'} / LNG: {activeIncident.coordinates?.[0] || '80.27'} <br />
-                      YOLO ANALYZER: {yoloResult?.summary}
+                      {cameraActive ? '📷 LIVE CAM ACTIVE' : 'SIMULATED FEED'} | YOLO: {yoloResult?.summary}
                     </div>
                   </div>
 
@@ -922,18 +1063,33 @@ export default function App() {
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: 'var(--text3)', marginBottom: '5px', letterSpacing: '1px' }}>INCIDENT TYPE</label>
-                <select 
-                  value={reportType} 
-                  onChange={(e) => setReportType(e.target.value)}
-                  style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(10, 15, 24, 0.8)', border: '1px solid var(--border2)', borderRadius: '4px', padding: '8px 12px', color: '#fff', fontSize: '13px' }}
+                <label style={{ display: 'block', fontSize: '11px', color: 'var(--text3)', marginBottom: '5px', letterSpacing: '1px' }}>
+                  INCIDENT TYPE
+                </label>
+                <select
+                  value={reportType}
+                  onChange={(e) => {
+                    const selected = e.target.value;
+                    setReportType(selected);
+                    if (CRIMINAL_TYPES.includes(selected)) {
+                      setReportSeverity('critical');
+                    }
+                  }}
+                  style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(10, 15, 24, 0.8)', border: `1px solid ${CRIMINAL_TYPES.includes(reportType) ? 'var(--red)' : 'var(--border2)'}`, borderRadius: '4px', padding: '8px 12px', color: '#fff', fontSize: '13px' }}
                 >
-                  <option value="Vandalism Offense">Vandalism Offense</option>
-                  <option value="Public Safety Hazard">Public Safety Hazard</option>
-                  <option value="Illegal Dumping">Illegal Dumping</option>
-                  <option value="Property Damage">Property Damage</option>
-                  <option value="Assault / Altercation">Assault / Altercation</option>
+                  {Object.entries(ISSUE_CATEGORIES).map(([group, types]) => (
+                    <optgroup key={group} label={group}>
+                      {types.map(t => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
+                {CRIMINAL_TYPES.includes(reportType) && (
+                  <div style={{ marginTop: '5px', fontSize: '10px', color: 'var(--red)', fontFamily: "'Share Tech Mono', monospace", background: 'rgba(255,51,68,0.08)', border: '1px solid rgba(255,51,68,0.25)', borderRadius: '3px', padding: '4px 8px' }}>
+                    ⚠️ CRIMINAL ISSUE — SEVERITY AUTO-SET TO CRITICAL. IMMEDIATE ALERT PROTOCOL WILL TRIGGER.
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1434,6 +1590,80 @@ export default function App() {
                 <button className="btn-export" onClick={triggerDownload}>⬇ Download</button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ CRITICAL ALERT BANNER ══ */}
+      {criticalAlert && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 5000,
+            background: 'rgba(0,0,0,0.85)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backdropFilter: 'blur(6px)',
+          }}
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Critical incident alert"
+        >
+          <div
+            style={{
+              background: 'rgba(20,8,10,0.97)',
+              border: '2px solid var(--red)',
+              borderRadius: '10px',
+              padding: '36px 40px',
+              maxWidth: '500px',
+              width: '90%',
+              textAlign: 'center',
+              boxShadow: '0 0 60px rgba(255,51,68,0.4)',
+            }}
+          >
+            <div style={{ fontSize: '40px', marginBottom: '12px' }}>🚨</div>
+            <div
+              style={{
+                fontFamily: "'Rajdhani', sans-serif",
+                fontSize: '22px',
+                fontWeight: '800',
+                color: 'var(--red)',
+                letterSpacing: '3px',
+                marginBottom: '8px',
+                animation: 'blink 1s infinite',
+              }}
+            >
+              ⚠️ CRIMINAL INCIDENT DETECTED
+            </div>
+            <div style={{ fontSize: '13px', color: 'var(--text2)', fontFamily: "'Share Tech Mono', monospace", marginBottom: '16px', lineHeight: '1.7' }}>
+              <div>TYPE: <span style={{ color: 'var(--red)' }}>{criticalAlert.type}</span></div>
+              <div>DISTRICT: <span style={{ color: '#fff' }}>{criticalAlert.district}</span></div>
+              <div>INCIDENT ID: <span style={{ color: 'var(--cyan)' }}>{criticalAlert.id}</span></div>
+              <div>TIME: <span style={{ color: 'var(--amber)' }}>{criticalAlert.timestamp}</span></div>
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--text3)', fontFamily: "'Share Tech Mono', monospace", marginBottom: '20px' }}>
+              IMMEDIATE ALERT PROTOCOL ACTIVE — EMERGENCY RESPONSE REQUIRED
+            </div>
+            <button
+              onClick={() => setCriticalAlert(null)}
+              style={{
+                background: 'rgba(255,51,68,0.15)',
+                border: '1px solid var(--red)',
+                color: 'var(--red)',
+                fontFamily: "'Rajdhani', sans-serif",
+                fontWeight: '700',
+                fontSize: '13px',
+                letterSpacing: '2px',
+                padding: '10px 28px',
+                borderRadius: '5px',
+                cursor: 'pointer',
+                textTransform: 'uppercase',
+              }}
+            >
+              ACKNOWLEDGE & DISMISS
+            </button>
           </div>
         </div>
       )}

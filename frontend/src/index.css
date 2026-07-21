@@ -1757,3 +1757,56 @@ body {
 }
 
 
+
+/* ── CATEGORY BADGES ── */
+.cat-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.cat-infrastructure  { background: rgba(0,212,255,.12);  color: var(--cyan);   border: 1px solid rgba(0,212,255,.3);  }
+.cat-environmental   { background: rgba(0,255,136,.1);   color: var(--green);  border: 1px solid rgba(0,255,136,.25); }
+.cat-public_safety   { background: rgba(255,170,0,.12);  color: var(--amber);  border: 1px solid rgba(255,170,0,.3);  }
+.cat-criminal        { background: rgba(255,51,68,.15);  color: var(--red);    border: 1px solid rgba(255,51,68,.35); }
+
+/* ── CAMERA FEED ── */
+.camera-live-indicator {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--red);
+  background: rgba(10,12,15,0.75);
+  border: 1px solid var(--red);
+  border-radius: 3px;
+  padding: 2px 7px;
+  letter-spacing: 1px;
+}
+
+/* ── CRITICAL ALERT BLINK ANIMATION ── */
+@keyframes criticalBlink {
+  0%, 100% { opacity: 1; color: var(--red); }
+  50% { opacity: 0.4; color: #ff8888; }
+}
+.critical-pulse {
+  animation: criticalBlink 0.8s infinite;
+}
+
+/* ── VIDEO ELEMENT IN FEED BOX ── */
+.feed-box video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+}
