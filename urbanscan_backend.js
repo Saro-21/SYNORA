@@ -1,10 +1,10 @@
 /**
  * ═══════════════════════════════════════════════════════════════
  *  URBANSCAN — Graffiti Detection System · Backend API
- *  Node.js + Express + WebSocket
+ *  Node.js + Express + WebSocket + MongoDB
  *
  *  Run:  node urbanscan_backend.js
- *  Deps: npm install express cors ws uuid
+ *  Deps: npm install express cors ws uuid mongoose dotenv
  * ═══════════════════════════════════════════════════════════════
  *
  *  REST Endpoints
@@ -32,6 +32,7 @@ const cors      = require('cors');
 const { WebSocketServer } = require('ws');
 const { v4: uuidv4 } = require('uuid');
 const http      = require('http');
+const mongoose  = require('mongoose');
 require('dotenv').config();
 const Groq = require('groq-sdk');
 
@@ -41,6 +42,68 @@ const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const PORT      = process.env.PORT || 3001;
 const LIVE_INTERVAL_MS = 9000;   // matches frontend's 9 s
 const MAX_INCIDENTS    = 48;
+
+// ═══════════════════════════════════════════════════════════════
+//  MONGODB CONNECTION & SCHEMA
+// ═══════════════════════════════════════════════════════════════
+const mongoURI = process.env.MONGODB_URI || "mongodb+srv://sarabhoji21:Sarabhoji%402102@cluster0.et8fen6.mongodb.net/?appName=Cluster0";
+
+let DB_CONNECTED = false;
+
+// In-memory fallback array (used if MongoDB is not reachable)
+let memIncidents = [];
+
+mongoose.connect(mongoURI, {
+  serverSelectionTimeoutMS: 8000,  // Fail fast – don't hang forever
+  connectTimeoutMS: 8000,
+})
+  .then(async () => {
+    console.log("✅ Connected to MongoDB Atlas successfully.");
+    DB_CONNECTED = true;
+    await seedDatabase();
+  })
+  .catch(err => {
+    console.error("⚠️  Could not connect to MongoDB Atlas:", err.message);
+    console.warn("⚠️  Running in IN-MEMORY mode. Data will NOT persist.");
+    console.warn("   → To fix: add your IP to MongoDB Atlas Network Access allowlist:");
+    console.warn("   → https://cloud.mongodb.com → Network Access → Add IP Address");
+    DB_CONNECTED = false;
+    // Seed in-memory fallback
+    for (let i = 0; i < 38; i++) memIncidents.push(generateIncident());
+    memIncidents.sort((a, b) => ({ critical:0, high:1, medium:2, low:3 }[a.severity] - { critical:0, high:1, medium:2, low:3 }[b.severity]));
+    console.log(`Seeded ${memIncidents.length} in-memory incidents as fallback.`);
+  });
+
+const incidentSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  cam: { type: String, required: true },
+  type: { type: String, required: true },
+  district: { type: String, required: true },
+  severity: { type: String, required: true },
+  status: { type: String, required: true },
+  timeAgo: { type: String },
+  createdAt: { type: Date, default: Date.now },
+  confidence: { type: Number, required: true },
+  surface: { type: String, required: true },
+  area: { type: String, required: true },
+  detectedAt: { type: String },
+  daysAgo: { type: Number },
+  tags: [String],
+  coordinates: [Number]
+});
+
+const Incident = mongoose.model('Incident', incidentSchema);
+
+// User Schema for Authentication
+const userSchema = new mongoose.Schema({
+  username: { type: String, required: true, unique: true },
+  password: { type: String, required: true }, // in a real app this should be hashed, but we keep it plain/simple or basic for ease of deployment
+  createdAt: { type: Date, default: Date.now }
+});
+
+const User = mongoose.model('User', userSchema);
+let memUsers = []; // fallback in-memory users list
+
 
 // ═══════════════════════════════════════════════════════════════
 //  REFERENCE DATA
@@ -77,7 +140,6 @@ const AI_TAGS    = [
   "marker_tag","gang_symbol","obscenity","faded_old","fresh_wet"
 ];
 
-// ─── Approximate geo-centres for each district ─────────────────
 const DISTRICT_COORDS = {
   "Chennai":[80.2707,13.0827],"Tiruvallur":[79.9158,13.1429],
   "Kanchipuram":[79.7036,12.8333],"Chengalpattu":[79.9751,12.6921],
@@ -92,17 +154,15 @@ const DISTRICT_COORDS = {
   "Ariyalur":[79.0768,11.1435],"Thanjavur":[79.1378,10.7870],
   "Tiruvarur":[79.6362,10.7726],"Nagapattinam":[79.8445,10.7667],
   "Mayiladuthurai":[79.6514,11.1011],"Tiruchirapalli":[78.7047,10.7905],
-  "Karur":[78.0800,10.9601],"Dindigul":[77.9803,10.3673],
-  "Madurai":[78.1198,9.9252],"Sivaganga":[78.4816,9.8472],
-  "Ramanathapuram":[78.8308,9.3639],"Virudhunagar":[77.9620,9.5851],
-  "Tenkasi":[77.3152,8.9592],"Tirunelveli":[77.7567,8.7139],
-  "Thoothukudi":[78.1348,8.7642],"Kanyakumari":[77.5385,8.0883],
-  "Pudukkottai":[78.8000,10.3833]
+  "Karur":[78.0800,10.9601],"Dindigul":[77.9803,10.3673],"Madurai":[78.1198,9.9252],
+  "Sivaganga":[78.4816,9.8472],"Ramanathapuram":[78.8308,9.3639],"Virudhunagar":[77.9620,9.5851],
+  "Tenkasi":[77.3152,8.9592],"Tirunelveli":[77.7567,8.7139],"Thoothukudi":[78.1348,8.7642],
+  "Kanyakumari":[77.5385,8.0883],"Pudukkottai":[78.8000,10.3833]
 };
 
-// ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
 //  HELPERS
-// ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
 const ri    = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 const ch    = arr => arr[ri(0, arr.length - 1)];
 const padN  = n => String(n).padStart(2, '0');
@@ -126,7 +186,7 @@ function generateIncident(opts = {}) {
 
   return {
     id:         `INC-${_incCounter}`,
-    cam:        `CAM-${padN(padN(ri(1, 15)))}`,
+    cam:        `CAM-${padN(ri(1, 15))}`,
     type:       ch(INCIDENT_TYPES),
     district,
     severity:   sev,
@@ -147,24 +207,57 @@ function generateIncident(opts = {}) {
 }
 
 // ─── Seed initial incidents ────────────────────────────────────
-let incidents = [];
-for (let i = 0; i < 38; i++) incidents.push(generateIncident());
-incidents.sort((a, b) => {
-  const order = { critical:0, high:1, medium:2, low:3 };
-  return order[a.severity] - order[b.severity];
-});
+async function seedDatabase() {
+  try {
+    const count = await Incident.countDocuments();
+    if (count === 0) {
+      console.log("Database is empty. Seeding initial incidents...");
+      const seedIncidents = [];
+      for (let i = 0; i < 38; i++) {
+        seedIncidents.push(generateIncident());
+      }
+      // Sort seed by severity
+      const order = { critical: 0, high: 1, medium: 2, low: 3 };
+      seedIncidents.sort((a, b) => order[a.severity] - order[b.severity]);
+      
+      await Incident.insertMany(seedIncidents);
+      console.log(`Successfully seeded ${seedIncidents.length} incidents.`);
+    } else {
+      console.log(`Database already has ${count} incidents. Seeding skipped.`);
+      // Sync counter with max incident ID in database
+      const latestInc = await Incident.findOne({ id: /^INC-/ }).sort({ id: -1 });
+      if (latestInc) {
+        const num = parseInt(latestInc.id.replace('INC-', ''));
+        if (!isNaN(num)) {
+          _incCounter = num;
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Error seeding database:", err);
+  }
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  STATS HELPER
 // ═══════════════════════════════════════════════════════════════
-function computeStats() {
-  const total      = incidents.length;
-  const unassigned = incidents.filter(i => i.status === 'UNASSIGNED').length;
-  const highCrit   = incidents.filter(i => i.severity === 'high' || i.severity === 'critical').length;
-  const resolved   = incidents.filter(i => i.status === 'RESOLVED').length;
+// Get all incidents from DB or memory
+async function getAllIncidents() {
+  if (DB_CONNECTED) {
+    return await Incident.find({}).lean();
+  }
+  return memIncidents;
+}
+
+async function computeStatsDb() {
+  const allIncidents = await getAllIncidents();
+  const total      = allIncidents.length;
+  const unassigned = allIncidents.filter(i => i.status === 'UNASSIGNED').length;
+  const highCrit   = allIncidents.filter(i => i.severity === 'high' || i.severity === 'critical').length;
+  const resolved   = allIncidents.filter(i => i.status === 'RESOLVED').length;
   const rate       = total > 0 ? Math.round(((total - unassigned) / total) * 100) : 0;
-  const avgConf    = total > 0 ? Math.round(incidents.reduce((s,i) => s + i.confidence, 0) / total) : 0;
-  const critical   = incidents.filter(i => i.severity === 'critical' && i.status !== 'RESOLVED').length;
+  const avgConf    = total > 0 ? Math.round(allIncidents.reduce((s,i) => s + i.confidence, 0) / total) : 0;
+  const critical   = allIncidents.filter(i => i.severity === 'critical' && i.status !== 'RESOLVED').length;
   return { total, unassigned, highCrit, resolved, rate, avgConf, critical };
 }
 
@@ -177,9 +270,9 @@ const server = http.createServer(app);
 app.use(cors());
 app.use(express.json());
 
-// Serve frontend
+// Serve static build if needed, else fallback
 app.get('/', (req, res) => {
-  res.sendFile(__dirname + '/urbanscan_frontend.html');
+  res.send('URBANSCAN API is running.');
 });
 
 // ── Request logger ──────────────────────────────────────────────
@@ -188,275 +281,441 @@ app.use((req, _res, next) => {
   next();
 });
 
+// ─── AUTH ENDPOINTS ─────────────────────────────────────────────
+app.post('/api/auth/signup', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+
+    if (DB_CONNECTED) {
+      const existing = await User.findOne({ username });
+      if (existing) return res.status(400).json({ error: 'Username already exists' });
+      
+      const newUser = await User.create({ username, password });
+      return res.json({ success: true, user: { username: newUser.username } });
+    } else {
+      const existing = memUsers.find(u => u.username === username);
+      if (existing) return res.status(400).json({ error: 'Username already exists' });
+      
+      const newUser = { username, password, createdAt: new Date() };
+      memUsers.push(newUser);
+      return res.json({ success: true, user: { username: newUser.username } });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+
+    let user;
+    if (DB_CONNECTED) {
+      user = await User.findOne({ username });
+    } else {
+      user = memUsers.find(u => u.username === username);
+    }
+
+    if (!user || user.password !== password) {
+      return res.status(400).json({ error: 'Invalid username or password' });
+    }
+
+    res.json({ success: true, user: { username: user.username } });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── POST /api/incidents (Manual Report) ────────────────────────
+app.post('/api/incidents', async (req, res) => {
+  try {
+    const { name, place, phone, description, severity = 'medium', type = 'Reported Crime' } = req.body;
+    if (!name || !place || !phone || !description) {
+      return res.status(400).json({ error: 'Please provide name, place, phone, and description' });
+    }
+
+    _incCounter++;
+    const newInc = {
+      id: `INC-${_incCounter}`,
+      cam: 'MANUAL-REPORT',
+      type: type,
+      district: place,
+      severity: severity,
+      status: 'UNASSIGNED',
+      createdAt: new Date(),
+      confidence: 100,
+      surface: 'User Reported',
+      area: 'N/A',
+      detectedAt: new Date().toTimeString().slice(0, 8),
+      daysAgo: 0,
+      tags: ['user_report', 'manual_upload'],
+      coordinates: DISTRICT_COORDS[place] || [78.65, 11.12],
+      // Bio details stored inside description or special meta
+      description: `${description} | Reporter: ${name} (Phone: ${phone})`
+    };
+
+    if (DB_CONNECTED) {
+      const saved = await Incident.create(newInc);
+      console.log(`[REPORT] User submitted new incident -> ${saved.id}`);
+      broadcast({ type: 'NEW_INCIDENT', payload: saved });
+    } else {
+      if (memIncidents.length >= MAX_INCIDENTS) memIncidents.pop();
+      memIncidents.unshift(newInc);
+      console.log(`[REPORT] (memory) User submitted new incident -> ${newInc.id}`);
+      broadcast({ type: 'NEW_INCIDENT', payload: newInc });
+    }
+
+    const stats = await computeStatsDb();
+    broadcast({ type: 'STATS_UPDATE', payload: stats });
+
+    res.json({ success: true, incident: newInc });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+
 // ────────────────────────────────────────────────────────────────
 //  GET /api/incidents
 //  Query params: severity, status, district, limit, offset, sort
 // ────────────────────────────────────────────────────────────────
-app.get('/api/incidents', (req, res) => {
-  const { severity, status, district, limit = 100, offset = 0, sort = 'severity' } = req.query;
-  const order = { critical:0, high:1, medium:2, low:3 };
+app.get('/api/incidents', async (req, res) => {
+  try {
+    const { severity, status, district, limit = 100, offset = 0, sort = 'severity' } = req.query;
+    const order = { critical:0, high:1, medium:2, low:3 };
 
-  let filtered = [...incidents];
-  if (severity && severity !== 'all') filtered = filtered.filter(i => i.severity === severity);
-  if (status   && status   !== 'all') filtered = filtered.filter(i => i.status   === status);
-  if (district && district !== 'all') filtered = filtered.filter(i => i.district === district);
+    let filtered = await getAllIncidents();
+    if (severity && severity !== 'all') filtered = filtered.filter(i => i.severity === severity);
+    if (status   && status   !== 'all') filtered = filtered.filter(i => i.status   === status);
+    if (district && district !== 'all') filtered = filtered.filter(i => i.district === district);
 
-  if (sort === 'severity') filtered.sort((a,b) => order[a.severity] - order[b.severity]);
-  else if (sort === 'date') filtered.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+    if (sort === 'severity') {
+      filtered.sort((a,b) => order[a.severity] - order[b.severity]);
+    } else if (sort === 'date') {
+      filtered.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
 
-  const total  = filtered.length;
-  const paged  = filtered.slice(Number(offset), Number(offset) + Number(limit));
-  res.json({ total, offset: Number(offset), limit: Number(limit), incidents: paged });
+    const total  = filtered.length;
+    const paged  = filtered.slice(Number(offset), Number(offset) + Number(limit));
+    res.json({ total, offset: Number(offset), limit: Number(limit), incidents: paged });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/incidents/:id
 // ────────────────────────────────────────────────────────────────
-app.get('/api/incidents/:id', (req, res) => {
-  const inc = incidents.find(i => i.id === req.params.id);
-  if (!inc) return res.status(404).json({ error: 'Incident not found' });
-  res.json(inc);
+app.get('/api/incidents/:id', async (req, res) => {
+  try {
+    let inc;
+    if (DB_CONNECTED) {
+      inc = await Incident.findOne({ id: req.params.id });
+    } else {
+      inc = memIncidents.find(i => i.id === req.params.id);
+    }
+    if (!inc) return res.status(404).json({ error: 'Incident not found' });
+    res.json(inc);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  PATCH /api/incidents/:id/status
 //  Body: { status: "RESOLVED" | "DISPATCHED" | "REVIEW" | "UNASSIGNED" }
 // ────────────────────────────────────────────────────────────────
-app.patch('/api/incidents/:id/status', (req, res) => {
-  const inc = incidents.find(i => i.id === req.params.id);
-  if (!inc) return res.status(404).json({ error: 'Incident not found' });
+app.patch('/api/incidents/:id/status', async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!STATUSES.includes(status))
+      return res.status(400).json({ error: `Invalid status. Must be one of: ${STATUSES.join(', ')}` });
 
-  const { status } = req.body;
-  if (!STATUSES.includes(status))
-    return res.status(400).json({ error: `Invalid status. Must be one of: ${STATUSES.join(', ')}` });
+    let inc;
+    if (DB_CONNECTED) {
+      inc = await Incident.findOneAndUpdate(
+        { id: req.params.id },
+        { status: status, updatedAt: new Date().toISOString() },
+        { new: true }
+      );
+    } else {
+      inc = memIncidents.find(i => i.id === req.params.id);
+      if (inc) { inc.status = status; inc.updatedAt = new Date().toISOString(); }
+    }
+    if (!inc) return res.status(404).json({ error: 'Incident not found' });
 
-  inc.status = status;
-  inc.updatedAt = new Date().toISOString();
-
-  // Broadcast stats change to all WS clients
-  broadcast({ type: 'STATS_UPDATE', payload: computeStats() });
-  res.json({ success: true, incident: inc });
+    // Broadcast stats change to all WS clients
+    const stats = await computeStatsDb();
+    broadcast({ type: 'STATS_UPDATE', payload: stats });
+    broadcast({ type: 'STATUS_CHANGED', payload: { id: inc.id, status: inc.status } });
+    res.json({ success: true, incident: inc });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/stats
 // ────────────────────────────────────────────────────────────────
-app.get('/api/stats', (_req, res) => {
-  res.json({ ...computeStats(), timestamp: new Date().toISOString() });
+app.get('/api/stats', async (_req, res) => {
+  try {
+    const stats = await computeStatsDb();
+    res.json({ ...stats, timestamp: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/analytics
 //  Returns the full payload the Analytics view needs in one call
 // ────────────────────────────────────────────────────────────────
-app.get('/api/analytics', (_req, res) => {
-  const stats = computeStats();
+app.get('/api/analytics', async (_req, res) => {
+  try {
+    const allIncidents = await getAllIncidents();
+    const stats = await computeStatsDb();
 
-  // Severity breakdown
-  const bySeverity = { critical:0, high:0, medium:0, low:0 };
-  incidents.forEach(i => bySeverity[i.severity]++);
+    // Severity breakdown
+    const bySeverity = { critical:0, high:0, medium:0, low:0 };
+    allIncidents.forEach(i => {
+      if (bySeverity[i.severity] !== undefined) bySeverity[i.severity]++;
+    });
 
-  // Status distribution
-  const byStatus = { UNASSIGNED:0, DISPATCHED:0, REVIEW:0, RESOLVED:0 };
-  incidents.forEach(i => { byStatus[i.status] = (byStatus[i.status]||0) + 1; });
+    // Status distribution
+    const byStatus = { UNASSIGNED:0, DISPATCHED:0, REVIEW:0, RESOLVED:0 };
+    allIncidents.forEach(i => {
+      byStatus[i.status] = (byStatus[i.status]||0) + 1;
+    });
 
-  // Top districts
-  const distCounts = {};
-  incidents.forEach(i => { distCounts[i.district] = (distCounts[i.district]||0) + 1; });
-  const topDistricts = Object.entries(distCounts)
-    .sort((a,b) => b[1]-a[1]).slice(0,8)
-    .map(([name,count]) => ({ name, count }));
+    // Top districts
+    const distCounts = {};
+    allIncidents.forEach(i => {
+      distCounts[i.district] = (distCounts[i.district]||0) + 1;
+    });
+    const topDistricts = Object.entries(distCounts)
+      .sort((a,b) => b[1]-a[1]).slice(0,8)
+      .map(([name,count]) => ({ name, count }));
 
-  // Incident type frequencies
-  const typeCounts = {};
-  incidents.forEach(i => { typeCounts[i.type] = (typeCounts[i.type]||0) + 1; });
-  const typeFrequency = Object.entries(typeCounts)
-    .sort((a,b) => b[1]-a[1])
-    .map(([type,count]) => ({ type, count }));
+    // Incident type frequencies
+    const typeCounts = {};
+    allIncidents.forEach(i => {
+      typeCounts[i.type] = (typeCounts[i.type]||0) + 1;
+    });
+    const typeFrequency = Object.entries(typeCounts)
+      .sort((a,b) => b[1]-a[1])
+      .map(([type,count]) => ({ type, count }));
 
-  // Surface analysis
-  const surfCounts = {};
-  incidents.forEach(i => { surfCounts[i.surface] = (surfCounts[i.surface]||0) + 1; });
-  const surfaceAnalysis = Object.entries(surfCounts)
-    .sort((a,b) => b[1]-a[1]).slice(0,7)
-    .map(([surface,count]) => ({ surface, count }));
+    // Surface analysis
+    const surfCounts = {};
+    allIncidents.forEach(i => {
+      surfCounts[i.surface] = (surfCounts[i.surface]||0) + 1;
+    });
+    const surfaceAnalysis = Object.entries(surfCounts)
+      .sort((a,b) => b[1]-a[1]).slice(0,7)
+      .map(([surface,count]) => ({ surface, count }));
 
-  // Timeline (last 24 h, one bucket per hour)
-  const now    = Date.now();
-  const hourMs = 3600000;
-  const timeline = Array.from({ length: 24 }, (_, h) => {
-    const from = now - (24 - h) * hourMs;
-    const to   = from + hourMs;
-    const label = `${padN(new Date(from).getHours())}:00`;
-    const count = incidents.filter(i => {
-      const t = new Date(i.createdAt).getTime();
-      return t >= from && t < to;
-    }).length;
-    return { hour: h, label, count };
-  });
+    // Timeline (last 24 h, one bucket per hour)
+    const now    = Date.now();
+    const hourMs = 3600000;
+    const timeline = Array.from({ length: 24 }, (_, h) => {
+      const from = now - (24 - h) * hourMs;
+      const to   = from + hourMs;
+      const label = `${padN(new Date(from).getHours())}:00`;
+      const count = allIncidents.filter(i => {
+        const t = new Date(i.createdAt).getTime();
+        return t >= from && t < to;
+      }).length;
+      return { hour: h, label, count };
+    });
 
-  // Hourly heatmap (today only, by hour-of-day bucket)
-  const heatmap = Array.from({ length: 24 }, (_, h) => {
-    const count = incidents.filter(i => new Date(i.createdAt).getHours() === h).length;
-    return { hour: h, label: padN(h), count };
-  });
+    // Hourly heatmap (today only, by hour-of-day bucket)
+    const heatmap = Array.from({ length: 24 }, (_, h) => {
+      const count = allIncidents.filter(i => new Date(i.createdAt).getHours() === h).length;
+      return { hour: h, label: padN(h), count };
+    });
 
-  res.json({
-    timestamp: new Date().toISOString(),
-    stats,
-    bySeverity,
-    byStatus,
-    topDistricts,
-    typeFrequency,
-    surfaceAnalysis,
-    timeline,
-    heatmap
-  });
+    res.json({
+      timestamp: new Date().toISOString(),
+      stats,
+      bySeverity,
+      byStatus,
+      topDistricts,
+      typeFrequency,
+      surfaceAnalysis,
+      timeline,
+      heatmap
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/districts
 //  Returns summary for all 37 districts, sorted by incident count
 // ────────────────────────────────────────────────────────────────
-app.get('/api/districts', (req, res) => {
-  const { search } = req.query;
-  let names = TN_DISTRICTS;
-  if (search) names = names.filter(n => n.toLowerCase().includes(search.toLowerCase()));
+app.get('/api/districts', async (req, res) => {
+  try {
+    const { search } = req.query;
+    let names = TN_DISTRICTS;
+    if (search) names = names.filter(n => n.toLowerCase().includes(search.toLowerCase()));
 
-  const result = names.map(name => districtSummary(name))
-    .sort((a,b) => b.total - a.total);
+    const allIncidents = await getAllIncidents();
+    const result = names.map(name => {
+      const incs = allIncidents.filter(i => i.district === name);
+      const bySev = { critical:0, high:0, medium:0, low:0 };
+      const byStatus = { UNASSIGNED:0, DISPATCHED:0, REVIEW:0, RESOLVED:0 };
+      incs.forEach(i => {
+        bySev[i.severity]++;
+        byStatus[i.status] = (byStatus[i.status]||0) + 1;
+      });
+      const maxSev = ['critical','high','medium','low'].find(s => bySev[s] > 0) || 'none';
+      const unassigned = byStatus.UNASSIGNED || 0;
+      return { name, total: incs.length, maxSeverity: maxSev, unassigned, byStatus, bySeverity: bySev };
+    }).sort((a,b) => b.total - a.total);
 
-  res.json({ count: result.length, districts: result });
+    res.json({ count: result.length, districts: result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/districts/:name
 //  Full detail for one district
 // ────────────────────────────────────────────────────────────────
-app.get('/api/districts/:name', (req, res) => {
-  const name = decodeURIComponent(req.params.name);
-  if (!TN_DISTRICTS.includes(name))
-    return res.status(404).json({ error: 'District not found' });
+app.get('/api/districts/:name', async (req, res) => {
+  try {
+    const name = decodeURIComponent(req.params.name);
+    if (!TN_DISTRICTS.includes(name))
+      return res.status(404).json({ error: 'District not found' });
 
-  const incs      = incidents.filter(i => i.district === name);
-  const bySev     = { critical:0, high:0, medium:0, low:0 };
-  const byStatus  = { UNASSIGNED:0, DISPATCHED:0, REVIEW:0, RESOLVED:0 };
-  const byType    = {};
-  const bySurface = {};
-  const byDay     = {};
+    const allIncs = await getAllIncidents();
+    const incs = allIncs.filter(i => i.district === name);
+    const bySev     = { critical:0, high:0, medium:0, low:0 };
+    const byStatus  = { UNASSIGNED:0, DISPATCHED:0, REVIEW:0, RESOLVED:0 };
+    const byType    = {};
+    const bySurface = {};
+    const byDay     = {};
 
-  incs.forEach(i => {
-    bySev[i.severity]++;
-    byStatus[i.status] = (byStatus[i.status]||0) + 1;
-    byType[i.type]     = (byType[i.type]||0)     + 1;
-    bySurface[i.surface] = (bySurface[i.surface]||0) + 1;
-    byDay[i.daysAgo]   = (byDay[i.daysAgo]||0)   + 1;
-  });
+    incs.forEach(i => {
+      bySev[i.severity]++;
+      byStatus[i.status] = (byStatus[i.status]||0) + 1;
+      byType[i.type]     = (byType[i.type]||0)     + 1;
+      bySurface[i.surface] = (bySurface[i.surface]||0) + 1;
+      byDay[i.daysAgo]   = (byDay[i.daysAgo]||0)   + 1;
+    });
 
-  const maxSev    = ['critical','high','medium','low'].find(s => bySev[s] > 0) || 'none';
-  const avgConf   = incs.length > 0 ? Math.round(incs.reduce((s,i) => s+i.confidence, 0) / incs.length) : 0;
-  const unassigned = byStatus.UNASSIGNED || 0;
-  const resolved  = byStatus.RESOLVED   || 0;
-  const resRate   = incs.length > 0 ? Math.round((1 - unassigned / incs.length) * 100) : 100;
+    const maxSev    = ['critical','high','medium','low'].find(s => bySev[s] > 0) || 'none';
+    const avgConf   = incs.length > 0 ? Math.round(incs.reduce((s,i) => s+i.confidence, 0) / incs.length) : 0;
+    const unassigned = byStatus.UNASSIGNED || 0;
+    const resolved  = byStatus.RESOLVED   || 0;
+    const resRate   = incs.length > 0 ? Math.round((1 - unassigned / incs.length) * 100) : 100;
 
-  const topTypes   = Object.entries(byType).sort((a,b) => b[1]-a[1]).slice(0,6).map(([t,c]) => ({type:t,count:c}));
-  const topSurface = Object.entries(bySurface).sort((a,b) => b[1]-a[1]).slice(0,5).map(([s,c]) => ({surface:s,count:c}));
-  const activityLast7 = Array.from({ length:7 }, (_,i) => ({ daysAgo:i, count: byDay[i]||0 }));
-  const coordinates = DISTRICT_COORDS[name] || [78.65, 11.12];
+    const topTypes   = Object.entries(byType).sort((a,b) => b[1]-a[1]).slice(0,6).map(([t,c]) => ({type:t,count:c}));
+    const topSurface = Object.entries(bySurface).sort((a,b) => b[1]-a[1]).slice(0,5).map(([s,c]) => ({surface:s,count:c}));
+    const activityLast7 = Array.from({ length:7 }, (_,i) => ({ daysAgo:i, count: byDay[i]||0 }));
+    const coordinates = DISTRICT_COORDS[name] || [78.65, 11.12];
 
-  res.json({
-    name, coordinates, total: incs.length,
-    maxSeverity: maxSev, avgConfidence: avgConf,
-    unassigned, resolved, responseRate: resRate,
-    bySeverity: bySev, byStatus, topTypes, topSurface,
-    activityLast7,
-    recentIncidents: incs.slice(0, 10).map(i => ({
-      id: i.id, type: i.type, severity: i.severity,
-      status: i.status, confidence: i.confidence, detectedAt: i.detectedAt
-    })),
-    totalCount: incs.length
-  });
+    res.json({
+      name, coordinates, total: incs.length,
+      maxSeverity: maxSev, avgConfidence: avgConf,
+      unassigned, resolved, responseRate: resRate,
+      bySeverity: bySev, byStatus, topTypes, topSurface,
+      activityLast7,
+      recentIncidents: incs.slice(0, 10).map(i => ({
+        id: i.id, type: i.type, severity: i.severity,
+        status: i.status, confidence: i.confidence, detectedAt: i.detectedAt
+      })),
+      totalCount: incs.length
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/export
 //  Query: format (csv|json|geojson), severity, status, district
 // ────────────────────────────────────────────────────────────────
-app.get('/api/export', (req, res) => {
-  const { format = 'csv', severity, status, district } = req.query;
+app.get('/api/export', async (req, res) => {
+  try {
+    const { format = 'csv', severity, status, district } = req.query;
 
-  let filtered = [...incidents];
-  if (severity && severity !== 'all') filtered = filtered.filter(i => i.severity === severity);
-  if (status   && status   !== 'all') filtered = filtered.filter(i => i.status   === status);
-  if (district && district !== 'all') filtered = filtered.filter(i => i.district === district);
+    let filtered = await getAllIncidents();
+    if (severity && severity !== 'all') filtered = filtered.filter(i => i.severity === severity);
+    if (status   && status   !== 'all') filtered = filtered.filter(i => i.status   === status);
+    if (district && district !== 'all') filtered = filtered.filter(i => i.district === district);
 
-  if (format === 'json') {
-    res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.json"');
-    res.setHeader('Content-Type', 'application/json');
-    return res.json(filtered);
+    if (format === 'json') {
+      res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.json"');
+      res.setHeader('Content-Type', 'application/json');
+      return res.json(filtered);
+    }
+
+    if (format === 'geojson') {
+      const fc = {
+        type: "FeatureCollection",
+        features: filtered.map(i => ({
+          type: "Feature",
+          properties: {
+            id: i.id, cam: i.cam, type: i.type,
+            district: i.district, severity: i.severity,
+            status: i.status, confidence: i.confidence,
+            surface: i.surface, area: i.area, detectedAt: i.detectedAt
+          },
+          geometry: { type: "Point", coordinates: i.coordinates }
+        }))
+      };
+      res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.geojson"');
+      res.setHeader('Content-Type', 'application/json');
+      return res.json(fc);
+    }
+
+    // Default → CSV
+    const header = 'ID,CAM,TYPE,DISTRICT,SEVERITY,STATUS,CONFIDENCE,SURFACE,AREA,DETECTED,CREATED_AT\n';
+    const rows   = filtered.map(i =>
+      `${i.id},${i.cam},"${i.type}",${i.district},${i.severity},${i.status},${i.confidence}%,"${i.surface}","${i.area}",${i.detectedAt},${i.createdAt}`
+    ).join('\n');
+    res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.csv"');
+    res.setHeader('Content-Type', 'text/csv');
+    return res.send(header + rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
-
-  if (format === 'geojson') {
-    const fc = {
-      type: "FeatureCollection",
-      features: filtered.map(i => ({
-        type: "Feature",
-        properties: {
-          id: i.id, cam: i.cam, type: i.type,
-          district: i.district, severity: i.severity,
-          status: i.status, confidence: i.confidence,
-          surface: i.surface, area: i.area, detectedAt: i.detectedAt
-        },
-        geometry: { type: "Point", coordinates: i.coordinates }
-      }))
-    };
-    res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.geojson"');
-    res.setHeader('Content-Type', 'application/json');
-    return res.json(fc);
-  }
-
-  // Default → CSV
-  const header = 'ID,CAM,TYPE,DISTRICT,SEVERITY,STATUS,CONFIDENCE,SURFACE,AREA,DETECTED,CREATED_AT\n';
-  const rows   = filtered.map(i =>
-    `${i.id},${i.cam},"${i.type}",${i.district},${i.severity},${i.status},${i.confidence}%,"${i.surface}","${i.area}",${i.detectedAt},${i.createdAt}`
-  ).join('\n');
-  res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.csv"');
-  res.setHeader('Content-Type', 'text/csv');
-  return res.send(header + rows);
 });
 
 // ────────────────────────────────────────────────────────────────
 //  GET /api/health
 // ────────────────────────────────────────────────────────────────
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'URBANSCAN API',
-    version: '1.0.0',
-    uptime: process.uptime().toFixed(1) + 's',
-    incidents: incidents.length,
-    timestamp: new Date().toISOString()
-  });
+app.get('/api/health', async (_req, res) => {
+  try {
+    const count = DB_CONNECTED ? await Incident.countDocuments() : memIncidents.length;
+    res.json({
+      status: 'ok',
+      service: 'URBANSCAN API',
+      version: '1.0.0',
+      uptime: process.uptime().toFixed(1) + 's',
+      dbMode: DB_CONNECTED ? 'mongodb' : 'memory',
+      incidents: count,
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ────────────────────────────────────────────────────────────────
 //  404 fallback
 // ────────────────────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
-
-// ─── District summary helper (used by list endpoint) ───────────
-function districtSummary(name) {
-  const incs = incidents.filter(i => i.district === name);
-  const bySev = { critical:0, high:0, medium:0, low:0 };
-  const byStatus = { UNASSIGNED:0, DISPATCHED:0, REVIEW:0, RESOLVED:0 };
-  incs.forEach(i => {
-    bySev[i.severity]++;
-    byStatus[i.status] = (byStatus[i.status]||0) + 1;
-  });
-  const maxSev = ['critical','high','medium','low'].find(s => bySev[s] > 0) || 'none';
-  const unassigned = byStatus.UNASSIGNED || 0;
-  return { name, total: incs.length, maxSeverity: maxSev, unassigned, byStatus, bySeverity: bySev };
-}
 
 // ═══════════════════════════════════════════════════════════════
 //  WEBSOCKET SERVER
@@ -470,29 +729,49 @@ function broadcast(payload) {
   });
 }
 
-wss.on('connection', (ws, req) => {
+wss.on('connection', async (ws, req) => {
   console.log(`[WS] Client connected  (${wss.clients.size} total)`);
 
-  // Send current state on connect
-  ws.send(JSON.stringify({
-    type: 'INIT',
-    payload: {
-      incidents: incidents.slice(0, 20),
-      stats: computeStats()
+  try {
+    // Send latest 20 incidents and stats on connect
+    let activeIncidents;
+    if (DB_CONNECTED) {
+      activeIncidents = await Incident.find({}).sort({ createdAt: -1 }).limit(20).lean();
+    } else {
+      activeIncidents = [...memIncidents].sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 20);
     }
-  }));
+    const stats = await computeStatsDb();
+
+    ws.send(JSON.stringify({
+      type: 'INIT',
+      payload: { incidents: activeIncidents, stats }
+    }));
+  } catch (err) {
+    console.error("WS connection handler error:", err);
+  }
 
   // Handle messages from client (e.g. status updates via WS)
-  ws.on('message', raw => {
+  ws.on('message', async raw => {
     try {
       const msg = JSON.parse(raw);
       if (msg.type === 'UPDATE_STATUS' && msg.id && msg.status) {
-        const inc = incidents.find(i => i.id === msg.id);
-        if (inc && STATUSES.includes(msg.status)) {
-          inc.status    = msg.status;
-          inc.updatedAt = new Date().toISOString();
-          broadcast({ type: 'STATUS_CHANGED', payload: { id: inc.id, status: inc.status } });
-          broadcast({ type: 'STATS_UPDATE',   payload: computeStats() });
+        if (STATUSES.includes(msg.status)) {
+          let inc;
+          if (DB_CONNECTED) {
+            inc = await Incident.findOneAndUpdate(
+              { id: msg.id },
+              { status: msg.status, updatedAt: new Date().toISOString() },
+              { new: true }
+            );
+          } else {
+            inc = memIncidents.find(i => i.id === msg.id);
+            if (inc) { inc.status = msg.status; inc.updatedAt = new Date().toISOString(); }
+          }
+          if (inc) {
+            broadcast({ type: 'STATUS_CHANGED', payload: { id: inc.id, status: inc.status } });
+            const stats = await computeStatsDb();
+            broadcast({ type: 'STATS_UPDATE', payload: stats });
+          }
         }
       }
     } catch (_) { /* ignore malformed */ }
@@ -513,16 +792,33 @@ setInterval(() => {
 //  Every 9 s: generate one new high/critical incident,
 //  cap list at MAX_INCIDENTS, broadcast to WS clients
 // ═══════════════════════════════════════════════════════════════
-setInterval(() => {
-  // Trim oldest if over cap
-  if (incidents.length >= MAX_INCIDENTS) incidents.pop();
+setInterval(async () => {
+  try {
+    const newInc = generateIncident({ isNew: true });
 
-  const newInc = generateIncident({ isNew: true });
-  incidents.unshift(newInc);
+    if (DB_CONNECTED) {
+      // Trim oldest from DB if over cap
+      const count = await Incident.countDocuments();
+      if (count >= MAX_INCIDENTS) {
+        const oldest = await Incident.findOne({}).sort({ createdAt: 1 });
+        if (oldest) await Incident.deleteOne({ _id: oldest._id });
+      }
+      const savedInc = await Incident.create(newInc);
+      console.log(`[LIVE] New incident → ${savedInc.id}  ${savedInc.severity.toUpperCase()}  ${savedInc.district}`);
+      broadcast({ type: 'NEW_INCIDENT', payload: savedInc });
+    } else {
+      // Trim oldest from memory if over cap
+      if (memIncidents.length >= MAX_INCIDENTS) memIncidents.pop();
+      memIncidents.unshift(newInc);
+      console.log(`[LIVE] (memory) New incident → ${newInc.id}  ${newInc.severity.toUpperCase()}  ${newInc.district}`);
+      broadcast({ type: 'NEW_INCIDENT', payload: newInc });
+    }
 
-  console.log(`[LIVE] New incident → ${newInc.id}  ${newInc.severity.toUpperCase()}  ${newInc.district}`);
-  broadcast({ type: 'NEW_INCIDENT',  payload: newInc });
-  broadcast({ type: 'STATS_UPDATE',  payload: computeStats() });
+    const stats = await computeStatsDb();
+    broadcast({ type: 'STATS_UPDATE', payload: stats });
+  } catch (err) {
+    console.error("Live Simulator error:", err.message);
+  }
 }, LIVE_INTERVAL_MS);
 
 // ═══════════════════════════════════════════════════════════════
@@ -531,21 +827,13 @@ setInterval(() => {
 server.listen(PORT, () => {
   console.log(`
 ╔══════════════════════════════════════════════════╗
-║         URBANSCAN API  ·  v1.0.0                ║
+║         URBANSCAN API  ·  v1.0.0 (MongoDB)      ║
 ╠══════════════════════════════════════════════════╣
 ║  REST  →  http://localhost:${PORT}/api            ║
 ║  WS    →  ws://localhost:${PORT}                  ║
 ╠══════════════════════════════════════════════════╣
-║  Endpoints:                                      ║
-║   GET  /api/health                               ║
-║   GET  /api/stats                                ║
-║   GET  /api/incidents                            ║
-║   GET  /api/incidents/:id                        ║
-║   PATCH /api/incidents/:id/status                ║
-║   GET  /api/analytics                            ║
-║   GET  /api/districts                            ║
-║   GET  /api/districts/:name                      ║
-║   GET  /api/export?format=csv|json|geojson       ║
+║  Connected to:                                   ║
+║   ${mongoURI.replace(/:([^@]+)@/, ":*****@")}    ║
 ╚══════════════════════════════════════════════════╝
 `);
 });

@@ -21,12 +21,12 @@
 }
 html,body{height:100%;overflow:hidden;}
 body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:13px;display:flex;flex-direction:column;}
-
+ 
 /* ── SCROLLBARS ── */
 ::-webkit-scrollbar{width:3px;height:3px;}
 ::-webkit-scrollbar-track{background:transparent;}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
-
+ 
 /* ── TOP BAR ── */
 .topbar{display:flex;align-items:center;justify-content:space-between;padding:0 18px;height:52px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;gap:16px;}
 .logo{display:flex;align-items:center;gap:11px;}
@@ -34,19 +34,19 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .logo-icon svg{width:18px;height:18px;}
 .logo-text{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;letter-spacing:3px;color:#fff;}
 .logo-sub{font-size:9px;letter-spacing:2px;color:var(--text2);font-family:'Share Tech Mono',monospace;}
-
+ 
 .live-btn{display:flex;align-items:center;gap:6px;border:1px solid var(--green2);border-radius:4px;padding:5px 12px;font-size:11px;font-family:'Share Tech Mono',monospace;color:var(--green);letter-spacing:1px;cursor:pointer;background:rgba(0,255,136,0.05);transition:all .2s;user-select:none;flex-shrink:0;}
 .live-btn.paused{border-color:var(--text3);color:var(--text2);background:transparent;}
 .live-btn.paused .live-dot{animation:none;background:var(--text3);}
 .live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s infinite;flex-shrink:0;}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
-
+ 
 .nav-tabs{display:flex;gap:4px;flex-shrink:0;}
 .tb-btn{padding:6px 14px;border:1px solid var(--border2);border-radius:4px;background:transparent;color:var(--text2);font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1.5px;cursor:pointer;text-transform:uppercase;transition:all .15s;display:flex;align-items:center;gap:6px;}
 .tb-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.07);}
 .tb-btn:hover:not(.active){color:var(--text);background:var(--bg3);}
 .tb-btn .tb-icon{font-size:13px;line-height:1;}
-
+ 
 /* ── STATS ROW ── */
 .stats-row{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border);flex-shrink:0;}
 .stat-cell{padding:10px 18px;border-right:1px solid var(--border);cursor:default;}
@@ -59,28 +59,28 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .stat-num.c-purple{color:var(--purple);}
 .stat-label{font-size:9px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;margin-top:2px;font-family:'Rajdhani',sans-serif;}
 .stat-sub{font-size:9px;color:var(--text3);margin-top:1px;}
-
+ 
 /* ── VIEWS ── */
 .view{display:none;flex:1;overflow:hidden;min-height:0;}
 .view.active{display:flex;}
-
+ 
 /* ══════════════════════════════════════════
    VIEW 1 — INCIDENTS
 ══════════════════════════════════════════ */
 .inc-layout{display:grid;grid-template-columns:272px 1fr 300px;width:100%;overflow:hidden;}
-
+ 
 .left-panel{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
 .panel-header{padding:9px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
 .panel-title{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:11px;letter-spacing:2px;color:var(--text2);text-transform:uppercase;}
 .count-badge{background:var(--bg4);border:1px solid var(--border2);border-radius:10px;padding:2px 8px;font-size:10px;color:var(--cyan);font-family:'Share Tech Mono',monospace;}
-
+ 
 .filter-row{padding:7px 13px;display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);flex-shrink:0;}
 .filt{padding:3px 9px;border-radius:3px;border:1px solid var(--border2);background:transparent;font-size:10px;color:var(--text2);cursor:pointer;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;transition:all .15s;}
 .filt.active{background:rgba(0,212,255,.1);border-color:var(--cyan);color:var(--cyan);}
 .filt.f-red.active{background:rgba(255,51,68,.1);border-color:var(--red);color:var(--red);}
 .filt.f-amber.active{background:rgba(255,170,0,.1);border-color:var(--amber);color:var(--amber);}
 .filt.f-green.active{background:rgba(0,255,136,.1);border-color:var(--green);color:var(--green);}
-
+ 
 .incident-list{overflow-y:auto;flex:1;}
 .inc-item{padding:10px 13px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s;}
 .inc-item:hover{background:var(--bg3);}
@@ -100,7 +100,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .st-review{background:rgba(255,170,0,.1);color:var(--amber);border:1px solid rgba(255,170,0,.25);}
 .st-dispatched{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.25);}
 .st-resolved{background:rgba(0,255,136,.08);color:var(--green);border:1px solid rgba(0,255,136,.2);}
-
+ 
 /* CENTER MAP */
 .center-panel{display:flex;flex-direction:column;overflow:hidden;position:relative;}
 .map-header{padding:9px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
@@ -116,7 +116,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .legend-title{font-size:9px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;font-family:'Rajdhani',sans-serif;margin-bottom:5px;}
 .legend-item{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text2);margin-bottom:2px;}
 .legend-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
-
+ 
 /* RIGHT DETAIL */
 .right-panel{border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
 .detail-header{padding:10px 13px;border-bottom:1px solid var(--border);flex-shrink:0;}
@@ -147,7 +147,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .feed-scan{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);animation:scanline 3s linear infinite;}
 @keyframes scanline{0%{top:0}100%{top:100%}}
 .feed-noise{position:absolute;inset:0;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
-
+ 
 /* ══════════════════════════════════════════
    VIEW 2 — ANALYTICS
 ══════════════════════════════════════════ */
@@ -174,7 +174,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .trend-bar-bg{width:100px;height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin:0 8px;}
 .trend-bar-fill{height:100%;border-radius:2px;}
 .trend-count{font-size:10px;color:var(--text2);font-family:'Share Tech Mono',monospace;width:22px;text-align:right;}
-
+ 
 /* ══════════════════════════════════════════
    VIEW 3 — DISTRICT SEARCH
 ══════════════════════════════════════════ */
@@ -197,7 +197,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .dp-m{background:rgba(170,85,255,.12);color:var(--purple);border:1px solid var(--purple2);}
 .dp-l{background:var(--green3);color:var(--green);border:1px solid var(--green2);}
 .dp-n{background:var(--bg4);color:var(--text3);border:1px solid var(--border);}
-
+ 
 .dist-right{display:flex;flex-direction:column;overflow:hidden;}
 .dist-right-hdr{padding:8px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
 .breadcrumb{font-size:10px;color:var(--text3);letter-spacing:1px;}
@@ -209,17 +209,17 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .no-sel-txt{font-size:12px;text-align:center;line-height:1.6;}
 .dist-detail{flex:1;overflow-y:auto;padding:14px;display:none;}
 .dist-detail.show{display:block;}
-
+ 
 .dist-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);}
 .dist-title{font-family:'Rajdhani',sans-serif;font-size:24px;font-weight:700;color:#fff;line-height:1;}
 .dist-subtitle{font-size:10px;color:var(--text2);margin-top:4px;}
 .dist-sev-badge{font-size:10px;padding:4px 12px;border-radius:3px;font-weight:700;text-transform:uppercase;letter-spacing:1px;font-family:'Rajdhani',sans-serif;}
-
+ 
 .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
 .kpi{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:10px 12px;}
 .kpi-num{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;line-height:1;}
 .kpi-lbl{font-size:9px;letter-spacing:1.2px;color:var(--text2);text-transform:uppercase;margin-top:2px;}
-
+ 
 .d-charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
 .d-card{background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:12px;}
 .d-card.full{grid-column:span 2;}
@@ -237,14 +237,14 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .d-legend span{font-size:10px;color:var(--text2);display:flex;align-items:center;gap:3px;}
 .d-legend-dot{width:8px;height:8px;border-radius:1px;display:inline-block;}
 .no-data{font-size:11px;color:var(--text3);text-align:center;padding:14px;}
-
+ 
 .inc-table{width:100%;border-collapse:collapse;}
 .inc-table th{font-size:9px;letter-spacing:1.2px;color:var(--text3);text-transform:uppercase;padding:4px 8px;text-align:left;border-bottom:1px solid var(--border);}
 .inc-table td{font-size:11px;color:var(--text);padding:5px 8px;border-bottom:1px solid var(--border);}
 .inc-table tr:last-child td{border-bottom:none;}
 .inc-table tr:hover td{background:var(--bg3);}
 .sev-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:3px;}
-
+ 
 /* ══════════════════════════════════════════
    EXPORT MODAL
 ══════════════════════════════════════════ */
@@ -277,14 +277,14 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .btn-cancel:hover{background:var(--bg3);color:var(--text);}
 .export-toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--green2);border-radius:5px;padding:9px 16px;font-size:11px;color:var(--green);font-family:'Share Tech Mono',monospace;z-index:2000;transform:translateY(60px);opacity:0;transition:all .3s;pointer-events:none;}
 .export-toast.show{transform:translateY(0);opacity:1;}
-
+ 
 /* ── NEW INCIDENT PULSE ── */
 @keyframes newInc{0%{background:rgba(0,212,255,.15)}100%{background:transparent}}
 .inc-item.new-flash{animation:newInc 1s ease-out}
 </style>
 </head>
 <body>
-
+ 
 <!-- ══ TOP BAR ══ -->
 <div class="topbar">
   <div class="logo">
@@ -302,20 +302,20 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
       <div class="logo-sub">GRAFFITI DETECTION SYSTEM · TAMIL NADU</div>
     </div>
   </div>
-
+ 
   <div class="nav-tabs">
     <button class="tb-btn active" id="btn-incidents" onclick="showView('incidents')"><span class="tb-icon">📋</span>Incidents</button>
     <button class="tb-btn" id="btn-analytics" onclick="showView('analytics')"><span class="tb-icon">📊</span>Analytics</button>
     <button class="tb-btn" id="btn-districts" onclick="showView('districts')"><span class="tb-icon">🗺</span>Districts</button>
     <button class="tb-btn" id="btn-export" onclick="openExport()"><span class="tb-icon">⬇</span>Export</button>
   </div>
-
+ 
   <div class="live-btn" id="live-btn" onclick="toggleLive()">
     <div class="live-dot" id="live-dot"></div>
     <span id="live-label">LIVE</span>
   </div>
 </div>
-
+ 
 <!-- ══ STATS ROW ══ -->
 <div class="stats-row">
   <div class="stat-cell">
@@ -344,11 +344,11 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
     <div class="stat-sub">Non-unassigned</div>
   </div>
 </div>
-
+ 
 <!-- ══════════ VIEW 1 · INCIDENTS ══════════ -->
 <div class="view active" id="view-incidents">
   <div class="inc-layout">
-
+ 
     <!-- LEFT: Incident Feed -->
     <div class="left-panel">
       <div class="panel-header">
@@ -365,7 +365,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
       </div>
       <div class="incident-list" id="incident-list"></div>
     </div>
-
+ 
     <!-- CENTER: TN Map -->
     <div class="center-panel">
       <div class="map-header">
@@ -395,7 +395,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
         </div>
       </div>
     </div>
-
+ 
     <!-- RIGHT: Incident Detail -->
     <div class="right-panel">
       <div class="panel-header"><div class="panel-title">Incident Detail</div></div>
@@ -448,10 +448,10 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
         </div>
       </div>
     </div>
-
+ 
   </div>
 </div>
-
+ 
 <!-- ══════════ VIEW 2 · ANALYTICS ══════════ -->
 <div class="view" id="view-analytics">
   <div class="analytics-view">
@@ -513,7 +513,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
     </div>
   </div>
 </div>
-
+ 
 <!-- ══════════ VIEW 3 · DISTRICTS ══════════ -->
 <div class="view" id="view-districts">
   <div class="dist-layout">
@@ -542,7 +542,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
     </div>
   </div>
 </div>
-
+ 
 <!-- ══ EXPORT MODAL ══ -->
 <div class="modal-overlay" id="export-modal">
   <div class="modal">
@@ -610,7 +610,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
   </div>
 </div>
 <div class="export-toast" id="export-toast"></div>
-
+ 
 <script>
 // ═══════════════════════════════════════════════════
 // SHARED DATA
@@ -663,13 +663,13 @@ const STATUSES=["UNASSIGNED","DISPATCHED","RESOLVED","REVIEW"];
 const AI_TAGS=["spray_tag","political_text","mural","throw_up","stencil","marker_tag","gang_symbol","obscenity","faded_old","fresh_wet"];
 const SEV_COLORS={critical:'#ff3344',high:'#ffaa00',medium:'#aa55ff',low:'#00ff88',none:'#263050'};
 const SEV_LABELS={critical:'CRITICAL',high:'HIGH',medium:'MEDIUM',low:'LOW',none:'CLEAR'};
-
+ 
 function ri(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
 function ch(arr){return arr[ri(0,arr.length-1)];}
-
+ 
 let incidents=[];
 let incCounter=1000;
-
+ 
 function genIncident(isNew=false){
   incCounter++;
   const distObj=ch(TN_DISTRICTS_MAP);
@@ -692,10 +692,10 @@ function genIncident(isNew=false){
     cx:distObj.cx+ri(-4,4),cy:distObj.cy+ri(-4,4),daysAgo
   };
 }
-
+ 
 for(let i=0;i<38;i++) incidents.push(genIncident());
 incidents.sort((a,b)=>({critical:0,high:1,medium:2,low:3}[a.severity]-{critical:0,high:1,medium:2,low:3}[b.severity]));
-
+ 
 // ═══════════════════════════════════════════════════
 // LIVE
 // ═══════════════════════════════════════════════════
@@ -721,7 +721,7 @@ function startLive(){
     if(document.getElementById('view-districts').classList.contains('active') && activeDistrict) selectDistrict(activeDistrict);
   },9000);
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // VIEW SWITCHING
 // ═══════════════════════════════════════════════════
@@ -734,7 +734,7 @@ function showView(v){
   if(v==='incidents') setTimeout(renderMap,50);
   if(v==='districts') renderDistrictList(document.getElementById('dist-search').value);
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // STATS
 // ═══════════════════════════════════════════════════
@@ -750,7 +750,7 @@ function updateStats(){
   document.getElementById('st-resolved').textContent=resolved;
   document.getElementById('st-rate').innerHTML=rate+'<span style="font-size:15px">%</span>';
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // MAP
 // ═══════════════════════════════════════════════════
@@ -824,7 +824,7 @@ function renderMap(){
     svg.appendChild(g);
   });
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // INCIDENT LIST
 // ═══════════════════════════════════════════════════
@@ -848,7 +848,7 @@ function renderList(){
     list.appendChild(div);
   });
 }
-
+ 
 function selectIncident(id){
   activeIncidentId=id;
   const inc=incidents.find(i=>i.id===id);
@@ -874,7 +874,7 @@ function selectIncident(id){
   document.querySelectorAll('.sa-btn').forEach(b=>b.classList.toggle('active-btn',b.textContent.trim().toUpperCase()===inc.status));
   renderList();
 }
-
+ 
 function updateStatus(btn,status){
   if(!activeIncidentId) return;
   const inc=incidents.find(i=>i.id===activeIncidentId);
@@ -886,7 +886,7 @@ function updateStatus(btn,status){
   renderList();
   renderMap();
 }
-
+ 
 document.querySelectorAll('.filt').forEach(f=>{
   f.addEventListener('click',()=>{
     document.querySelectorAll('.filt').forEach(x=>x.classList.remove('active'));
@@ -895,7 +895,7 @@ document.querySelectorAll('.filt').forEach(f=>{
     renderList();
   });
 });
-
+ 
 // ═══════════════════════════════════════════════════
 // ANALYTICS CHARTS
 // ═══════════════════════════════════════════════════
@@ -985,13 +985,13 @@ function buildHeatmap(){
     return`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px"><div style="width:100%;height:${h}px;background:${col};border-radius:2px 2px 0 0;min-width:4px"></div><div style="font-size:8px;color:#4a5570;font-family:Share Tech Mono,monospace">${i.toString().padStart(2,'0')}</div></div>`;
   }).join('');
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // DISTRICT VIEW
 // ═══════════════════════════════════════════════════
 let activeDistrict=null;
 let districtCharts={};
-
+ 
 function getDistrictStats(name){
   const incs=incidents.filter(i=>i.district===name);
   const bySev={critical:0,high:0,medium:0,low:0};
@@ -1011,7 +1011,7 @@ function getDistrictStats(name){
   const resRate=incs.length>0?Math.round((1-unassigned/incs.length)*100):100;
   return{incs,bySev,byStatus,byType,bySurface,byDay,maxSev,avgConf,unassigned,resolved,resRate,total:incs.length};
 }
-
+ 
 const SEV_TAG_STYLES={
   critical:'background:rgba(255,51,68,.12);color:#ff3344;border:1px solid rgba(255,51,68,.3)',
   high:'background:rgba(255,170,0,.12);color:#ffaa00;border:1px solid rgba(255,170,0,.3)',
@@ -1019,7 +1019,7 @@ const SEV_TAG_STYLES={
   low:'background:rgba(0,255,136,.1);color:#00ff88;border:1px solid rgba(0,255,136,.25)',
   none:'background:rgba(38,48,80,.5);color:#4a5570;border:1px solid #263050'
 };
-
+ 
 function renderDistrictList(filter=''){
   const list=document.getElementById('district-list');
   const distStats=TN_DISTRICT_NAMES.map(d=>({name:d,...getDistrictStats(d)})).sort((a,b)=>b.total-a.total);
@@ -1036,9 +1036,9 @@ function renderDistrictList(filter=''){
     list.appendChild(div);
   });
 }
-
+ 
 function filterDistricts(v){renderDistrictList(v);}
-
+ 
 function clearDistrictSelection(){
   activeDistrict=null;
   document.getElementById('dist-no-sel').style.display='flex';
@@ -1049,7 +1049,7 @@ function clearDistrictSelection(){
   districtCharts={};
   renderDistrictList(document.getElementById('dist-search').value);
 }
-
+ 
 function selectDistrict(name){
   activeDistrict=name;
   const s=getDistrictStats(name);
@@ -1059,7 +1059,7 @@ function selectDistrict(name){
   Object.values(districtCharts).forEach(c=>{try{c.destroy();}catch(e){}});
   districtCharts={};
   renderDistrictList(document.getElementById('dist-search').value);
-
+ 
   const typeEntries=Object.entries(s.byType).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const surfEntries=Object.entries(s.bySurface).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const maxType=typeEntries[0]?typeEntries[0][1]:1;
@@ -1072,7 +1072,7 @@ function selectDistrict(name){
     const lbl=i===0?'Today':i===1?'Yest':i+'d';
     return`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px"><div style="width:100%;height:${h}px;background:${col};border-radius:2px 2px 0 0"></div><div style="font-size:8px;color:var(--text3);font-family:monospace">${lbl}</div></div>`;
   }).join('');
-
+ 
   const det=document.getElementById('dist-detail');
   det.classList.add('show');
   det.innerHTML=`
@@ -1083,14 +1083,14 @@ function selectDistrict(name){
     </div>
     <span class="dist-sev-badge" style="${SEV_TAG_STYLES[s.maxSev]}">${SEV_LABELS[s.maxSev]}</span>
   </div>
-
+ 
   <div class="kpi-grid">
     <div class="kpi"><div class="kpi-num" style="color:var(--cyan)">${s.total}</div><div class="kpi-lbl">Total</div></div>
     <div class="kpi"><div class="kpi-num" style="color:var(--red)">${s.unassigned}</div><div class="kpi-lbl">Unassigned</div></div>
     <div class="kpi"><div class="kpi-num" style="color:var(--green)">${s.resRate}%</div><div class="kpi-lbl">Response Rate</div></div>
     <div class="kpi"><div class="kpi-num" style="color:var(--amber)">${s.avgConf}%</div><div class="kpi-lbl">Avg Confidence</div></div>
   </div>
-
+ 
   ${s.total===0?`<div class="no-data" style="margin:50px 0;font-size:13px">No incidents recorded in ${name} district</div>`:`
   <div class="d-charts-grid">
     <div class="d-card">
@@ -1129,7 +1129,7 @@ function selectDistrict(name){
       ${surfEntries.length>0?surfEntries.map(([t,c])=>`<div class="mini-bar-row"><div class="mini-bar-lbl" title="${t}">${t}</div><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${Math.round((c/maxSurf)*100)}%;background:var(--amber)"></div></div><div class="mini-bar-cnt">${c}</div></div>`).join(''):'<div class="no-data">No data</div>'}
     </div>
   </div>
-
+ 
   <div class="d-card" style="margin-bottom:14px">
     <div class="d-card-title">Recent Incidents — ${name}</div>
     <table class="inc-table">
@@ -1149,7 +1149,7 @@ function selectDistrict(name){
     ${s.incs.length>10?`<div style="font-size:10px;color:var(--text3);padding:6px 8px">${s.incs.length-10} more incidents — use Incidents view for full list</div>`:''}
   </div>
   `}`;
-
+ 
   if(s.total>0){
     requestAnimationFrame(()=>{
       const sc=document.getElementById('d-sev-chart');
@@ -1159,7 +1159,7 @@ function selectDistrict(name){
     });
   }
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // EXPORT
 // ═══════════════════════════════════════════════════
@@ -1234,7 +1234,7 @@ function showToast(msg){
   t.textContent=msg;t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'),3000);
 }
-
+ 
 // ═══════════════════════════════════════════════════
 // CLOCK
 // ═══════════════════════════════════════════════════
@@ -1250,7 +1250,7 @@ function tick(){
   if(at&&document.getElementById('view-analytics').classList.contains('active')) at.textContent=t;
 }
 setInterval(tick,1000);tick();
-
+ 
 // ═══════════════════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════════════════
