@@ -29,8 +29,8 @@ ChartJS.register(
   LineElement
 );
 
-const API_BASE = 'http://localhost:3001/api';
-const WS_URL = 'ws://localhost:3001';
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3001/api';
+const WS_URL   = import.meta.env.VITE_WS_URL   || 'ws://localhost:3001';
 
 // Full issue taxonomy — grouped for the Report Incident dropdown
 const ISSUE_CATEGORIES = {
