@@ -15,7 +15,7 @@ import {
 import { TN_DISTRICTS_MAP, TN_DISTRICT_NAMES, SEV_COLORS, SEV_LABELS } from './districtsData';
 import TamilNaduMap from './TamilNaduMap';
 import { runYOLODetection } from './yoloService';
-import { supabase } from './supabaseClient';
+import { supabase, supabaseConfigured } from './supabaseClient';
 
 ChartJS.register(
   ArcElement,
@@ -637,6 +637,23 @@ export default function App() {
       <div className="auth-container">
         <div className="auth-background-glow"></div>
         <div className="auth-card">
+          {!supabaseConfigured && (
+            <div style={{
+              background: 'rgba(255,170,0,0.1)',
+              border: '1px solid rgba(255,170,0,0.4)',
+              borderRadius: '6px',
+              padding: '10px 14px',
+              marginBottom: '16px',
+              fontSize: '11px',
+              fontFamily: "'Share Tech Mono', monospace",
+              color: '#ffaa00',
+              lineHeight: '1.7',
+            }}>
+              ⚠️ CONFIGURATION ERROR<br/>
+              VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is not set.<br/>
+              Add these environment variables in your Vercel / Render dashboard and redeploy.
+            </div>
+          )}
           <div className="auth-header">
             <div className="auth-logo">
               <svg viewBox="0 0 20 20" fill="none" width="40" height="40">
