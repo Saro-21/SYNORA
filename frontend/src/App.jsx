@@ -15,6 +15,7 @@ import {
 import { TN_DISTRICTS_MAP, TN_DISTRICT_NAMES, SEV_COLORS, SEV_LABELS } from './districtsData';
 import TamilNaduMap from './TamilNaduMap';
 import { runYOLODetection } from './yoloService';
+import { supabase } from './supabaseClient';
 
 ChartJS.register(
   ArcElement,
@@ -31,16 +32,41 @@ ChartJS.register(
 const API_BASE = 'http://localhost:3001/api';
 const WS_URL = 'ws://localhost:3001';
 
-export default function App() {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('urbanscan_user');
-    return saved ? JSON.parse(saved) : null;
+// Helper: fetch with Supabase JWT attached automatically
+async function authFetch(url, options = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  return fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
   });
+}
+
+export default function App() {
+  // Supabase session — null until the auth state resolves
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false); // prevents flash of auth screen
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'signup'
-  const [authUsername, setAuthUsername] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+
+  // Listen for Supabase auth state changes (login, logout, token refresh)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+      setAuthReady(true);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   // Manual Report form state
   const [reportName, setReportName] = useState('');
@@ -161,7 +187,7 @@ export default function App() {
   // --- Fetch Initial Data / Update view dependencies ---
   const fetchIncidents = async () => {
     try {
-      const res = await fetch(`${API_BASE}/incidents`);
+      const res = await authFetch(`${API_BASE}/incidents`);
       const data = await res.json();
       setIncidents(data.incidents || []);
       if (data.incidents?.length > 0 && !activeIncidentId) {
@@ -179,7 +205,7 @@ export default function App() {
   // Fetch districts list for search page
   const fetchDistricts = async (search = '') => {
     try {
-      const res = await fetch(`${API_BASE}/districts?search=${encodeURIComponent(search)}`);
+      const res = await authFetch(`${API_BASE}/districts?search=${encodeURIComponent(search)}`);
       const data = await res.json();
       setDistrictsList(data.districts || []);
     } catch (e) {
@@ -198,7 +224,7 @@ export default function App() {
     const fetchDistrictDetail = async () => {
       if (!activeDistrict) return;
       try {
-        const res = await fetch(`${API_BASE}/districts/${encodeURIComponent(activeDistrict)}`);
+        const res = await authFetch(`${API_BASE}/districts/${encodeURIComponent(activeDistrict)}`);
         const data = await res.json();
         setDistrictData(data);
       } catch (e) {
@@ -213,7 +239,7 @@ export default function App() {
     const fetchAnalytics = async () => {
       if (view !== 'analytics') return;
       try {
-        const res = await fetch(`${API_BASE}/analytics`);
+        const res = await authFetch(`${API_BASE}/analytics`);
         const data = await res.json();
         setAnalyticsData(data);
       } catch (e) {
@@ -237,9 +263,8 @@ export default function App() {
   // --- Status Update Handler ---
   const handleStatusChange = async (incId, newStatus) => {
     try {
-      const res = await fetch(`${API_BASE}/incidents/${incId}/status`, {
+      const res = await authFetch(`${API_BASE}/incidents/${incId}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
       const data = await res.json();
@@ -287,7 +312,7 @@ export default function App() {
         status: exportStatus,
         district: exportDistrict
       });
-      const res = await fetch(`${API_BASE}/export?${params.toString()}`);
+      const res = await authFetch(`${API_BASE}/export?${params.toString()}`);
       if (exportFormat === 'csv') {
         const text = await res.text();
         const lines = text.split('\n');
@@ -321,45 +346,65 @@ export default function App() {
       status: exportStatus,
       district: exportDistrict
     });
-    window.open(`${API_BASE}/export?${params.toString()}`);
+    try {
+      const res = await authFetch(`${API_BASE}/export?${params.toString()}`);
+      const blob = await res.blob();
+      const ext = exportFormat === 'geojson' ? 'geojson' : exportFormat === 'json' ? 'json' : 'csv';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `urbanscan_incidents.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast('⚠️ Export failed. Please try again.');
+      return;
+    }
     setExportOpen(false);
     showToast(`✓ Export initiated for ${exportFormat.toUpperCase()}`);
   };
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
-    if (!authUsername || !authPassword) {
+    if (!authEmail || !authPassword) {
       setAuthError('Please fill in all fields');
       return;
     }
     setAuthError('');
     setAuthLoading(true);
     try {
-      const endpoint = authMode === 'login' ? '/auth/login' : '/auth/signup';
-      const res = await fetch(`${API_BASE}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: authUsername, password: authPassword })
-      });
-      const data = await res.json();
-      if (!res.ok || data.error) {
-        setAuthError(data.error || 'Authentication failed');
+      let result;
+      if (authMode === 'login') {
+        result = await supabase.auth.signInWithPassword({
+          email: authEmail,
+          password: authPassword,
+        });
       } else {
-        localStorage.setItem('urbanscan_user', JSON.stringify(data.user));
-        setUser(data.user);
-        setAuthUsername('');
-        setAuthPassword('');
+        result = await supabase.auth.signUp({
+          email: authEmail,
+          password: authPassword,
+        });
       }
+
+      if (result.error) {
+        setAuthError(result.error.message);
+      } else if (authMode === 'signup' && !result.data.session) {
+        // Supabase sends a confirmation email — let the user know
+        setAuthError('');
+        showToast('✓ Check your email to confirm your account before logging in.');
+        setAuthMode('login');
+      }
+      // On successful login onAuthStateChange fires and sets user automatically
     } catch (err) {
-      setAuthError('Connection failed. Is the server running?');
+      setAuthError('Unexpected error. Please try again.');
     } finally {
       setAuthLoading(false);
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('urbanscan_user');
-    setUser(null);
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    // onAuthStateChange sets user to null automatically
   };
 
   const handlePhotoChange = (e) => {
@@ -382,9 +427,8 @@ export default function App() {
     }
     setReportSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/incidents`, {
+      const res = await authFetch(`${API_BASE}/incidents`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: reportName,
           place: reportPlace,
@@ -419,6 +463,18 @@ export default function App() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3000);
   };
+
+  if (!authReady) {
+    // Briefly hold rendering until Supabase resolves the existing session
+    return (
+      <div className="auth-container">
+        <div className="auth-background-glow"></div>
+        <div className="auth-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '200px' }}>
+          <span style={{ color: 'var(--text3)', fontFamily: "'Share Tech Mono', monospace", fontSize: '13px' }}>INITIALIZING SECURE SESSION...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -458,12 +514,12 @@ export default function App() {
             {authError && <div className="auth-error-msg">⚠️ {authError}</div>}
             
             <div className="auth-input-group">
-              <label>OPERATOR IDENTIFICATION</label>
+              <label>OPERATOR EMAIL</label>
               <input 
-                type="text" 
-                placeholder="Enter operator username"
-                value={authUsername}
-                onChange={(e) => setAuthUsername(e.target.value)}
+                type="email" 
+                placeholder="Enter operator email address"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
                 required
               />
             </div>
@@ -533,7 +589,7 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
           <div className="operator-profile">
             <span className="op-status"></span>
-            <span className="op-name">{user.username.toUpperCase()}</span>
+            <span className="op-name">{(user.email || 'OPERATOR').split('@')[0].toUpperCase()}</span>
           </div>
           <button className="logout-btn" onClick={handleLogout} title="Log Out from Portal">
             ✕

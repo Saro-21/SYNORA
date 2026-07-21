@@ -4,10 +4,10 @@
  *  Node.js + Express + WebSocket + MongoDB
  *
  *  Run:  node urbanscan_backend.js
- *  Deps: npm install express cors ws uuid mongoose dotenv
+ *  Deps: npm install express cors ws uuid mongoose dotenv @supabase/supabase-js
  * ═══════════════════════════════════════════════════════════════
  *
- *  REST Endpoints
+ *  REST Endpoints  (all require a valid Supabase JWT in Authorization header)
  *  ─────────────────────────────────────────────────────────────
  *  GET    /api/incidents              List all (filterable)
  *  GET    /api/incidents/:id          Single incident detail
@@ -17,6 +17,7 @@
  *  GET    /api/districts              All district summaries
  *  GET    /api/districts/:name        Single district detail
  *  GET    /api/export                 Export (CSV/JSON/GeoJSON/PDF)
+ *  GET    /api/health                 Health check (public)
  *
  *  WebSocket  ws://localhost:3001
  *  ─────────────────────────────────────────────────────────────
@@ -35,8 +36,39 @@ const http      = require('http');
 const mongoose  = require('mongoose');
 require('dotenv').config();
 const Groq = require('groq-sdk');
+const { createClient } = require('@supabase/supabase-js');
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+
+// ─── Supabase client (server-side — used only for JWT verification) ───────────
+const supabaseUrl  = process.env.SUPABASE_URL;
+const supabaseAnon = process.env.SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnon) {
+  console.warn('⚠️  SUPABASE_URL or SUPABASE_ANON_KEY not set in .env — auth middleware will reject all requests.');
+}
+
+const supabase = supabaseUrl && supabaseAnon
+  ? createClient(supabaseUrl, supabaseAnon)
+  : null;
+
+// ─── Auth middleware — verifies Supabase JWT on every protected route ─────────
+async function requireAuth(req, res, next) {
+  if (!supabase) {
+    return res.status(503).json({ error: 'Auth service not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.' });
+  }
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token) {
+    return res.status(401).json({ error: 'Missing Authorization header' });
+  }
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+  if (error || !user) {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  req.user = user; // attach user to request for downstream use
+  next();
+}
 
 // ─── Config ────────────────────────────────────────────────────
 const PORT      = process.env.PORT || 3001;
@@ -93,16 +125,6 @@ const incidentSchema = new mongoose.Schema({
 });
 
 const Incident = mongoose.model('Incident', incidentSchema);
-
-// User Schema for Authentication
-const userSchema = new mongoose.Schema({
-  username: { type: String, required: true, unique: true },
-  password: { type: String, required: true }, // in a real app this should be hashed, but we keep it plain/simple or basic for ease of deployment
-  createdAt: { type: Date, default: Date.now }
-});
-
-const User = mongoose.model('User', userSchema);
-let memUsers = []; // fallback in-memory users list
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -281,55 +303,11 @@ app.use((req, _res, next) => {
   next();
 });
 
-// ─── AUTH ENDPOINTS ─────────────────────────────────────────────
-app.post('/api/auth/signup', async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    if (!username || !password) {
-      return res.status(400).json({ error: 'Username and password are required' });
-    }
-
-    if (DB_CONNECTED) {
-      const existing = await User.findOne({ username });
-      if (existing) return res.status(400).json({ error: 'Username already exists' });
-      
-      const newUser = await User.create({ username, password });
-      return res.json({ success: true, user: { username: newUser.username } });
-    } else {
-      const existing = memUsers.find(u => u.username === username);
-      if (existing) return res.status(400).json({ error: 'Username already exists' });
-      
-      const newUser = { username, password, createdAt: new Date() };
-      memUsers.push(newUser);
-      return res.json({ success: true, user: { username: newUser.username } });
-    }
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    if (!username || !password) {
-      return res.status(400).json({ error: 'Username and password are required' });
-    }
-
-    let user;
-    if (DB_CONNECTED) {
-      user = await User.findOne({ username });
-    } else {
-      user = memUsers.find(u => u.username === username);
-    }
-
-    if (!user || user.password !== password) {
-      return res.status(400).json({ error: 'Invalid username or password' });
-    }
-
-    res.json({ success: true, user: { username: user.username } });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+// ─── Protect all /api routes with Supabase JWT auth ─────────────
+// /api/health is intentionally left public so load balancers & CI can probe it.
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health') return next();
+  requireAuth(req, res, next);
 });
 
 // ─── POST /api/incidents (Manual Report) ────────────────────────
