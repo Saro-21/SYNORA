@@ -6,24 +6,27 @@ export default defineConfig({
   plugins: [react()],
 
   build: {
-    // Raise the chunk size warning threshold to 1000 kB
-    chunkSizeWarningLimit: 1000,
+    // Raise the chunk size warning threshold to 1500 kB
+    chunkSizeWarningLimit: 1500,
 
     rollupOptions: {
       output: {
-        // Split large vendor libraries into separate cacheable chunks
-        manualChunks: {
-          // React core
-          'vendor-react': ['react', 'react-dom'],
-
-          // Leaflet map
-          'vendor-leaflet': ['leaflet', 'react-leaflet'],
-
-          // Chart.js
-          'vendor-charts': ['chart.js', 'react-chartjs-2'],
-
-          // Supabase
-          'vendor-supabase': ['@supabase/supabase-js'],
+        // Vite 8 (Rolldown) requires manualChunks as a function, not an object
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react-dom') || id.includes('react/')) {
+              return 'vendor-react';
+            }
+            if (id.includes('leaflet') || id.includes('react-leaflet')) {
+              return 'vendor-leaflet';
+            }
+            if (id.includes('chart.js') || id.includes('react-chartjs')) {
+              return 'vendor-charts';
+            }
+            if (id.includes('@supabase')) {
+              return 'vendor-supabase';
+            }
+          }
         },
       },
     },
