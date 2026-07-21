@@ -86,6 +86,7 @@ export default function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authInfo, setAuthInfo] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
   // Listen for Supabase auth state changes (login, logout, token refresh)
@@ -427,33 +428,86 @@ export default function App() {
       setAuthError('Please fill in all fields');
       return;
     }
+    if (authPassword.length < 6) {
+      setAuthError('Passcode must be at least 6 characters');
+      return;
+    }
     setAuthError('');
     setAuthLoading(true);
     try {
-      let result;
       if (authMode === 'login') {
-        result = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: authEmail,
           password: authPassword,
         });
-      } else {
-        result = await supabase.auth.signUp({
-          email: authEmail,
-          password: authPassword,
-        });
-      }
 
-      if (result.error) {
-        setAuthError(result.error.message);
-      } else if (authMode === 'signup' && !result.data.session) {
-        // Supabase sends a confirmation email — let the user know
-        setAuthError('');
-        showToast('✓ Check your email to confirm your account before logging in.');
-        setAuthMode('login');
+        if (error) {
+          // Friendly messages for common Supabase error codes
+          if (error.message.toLowerCase().includes('email not confirmed')) {
+            setAuthError('');
+            setAuthInfo('Your email is not confirmed yet. Check your inbox for a confirmation link, or resend it below.');
+          } else if (error.message.toLowerCase().includes('invalid login credentials') || error.message.toLowerCase().includes('invalid credentials')) {
+            setAuthError('Incorrect email or passcode. Please try again.');
+          } else {
+            setAuthError(error.message);
+          }
+        }
+        // on success onAuthStateChange fires and sets user automatically
+      } else {
+        // SIGN UP
+        const { data, error } = await supabase.auth.signUp({
+          email: authEmail,
+          password: authPassword,
+        });
+
+        if (error) {
+          if (error.message.toLowerCase().includes('security purposes') || error.message.toLowerCase().includes('after')) {
+            // Rate limit — user already signed up, just need to confirm email
+            setAuthError('');
+            setAuthInfo('Account already created. Check your email inbox for the confirmation link, then log in.');
+            setAuthMode('login');
+          } else if (error.message.toLowerCase().includes('already registered') || error.message.toLowerCase().includes('user already')) {
+            setAuthError('');
+            setAuthInfo('This email is already registered. Please log in instead.');
+            setAuthMode('login');
+          } else {
+            setAuthError(error.message);
+          }
+        } else if (data?.user && !data?.session) {
+          // Supabase email confirmation required
+          setAuthError('');
+          setAuthInfo('Account created! Check your email inbox for a confirmation link before logging in.');
+          setAuthMode('login');
+        } else if (data?.session) {
+          // Email confirmation disabled in Supabase — logged in immediately
+          showToast('✓ Account created and logged in successfully!');
+        }
       }
-      // On successful login onAuthStateChange fires and sets user automatically
     } catch (err) {
       setAuthError('Unexpected error. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!authEmail) {
+      setAuthError('Enter your email address above first.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: authEmail,
+      });
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthInfo('Confirmation email resent! Check your inbox (and spam folder).');
+      }
+    } catch {
+      setAuthError('Failed to resend. Please try again.');
     } finally {
       setAuthLoading(false);
     }
@@ -600,20 +654,60 @@ export default function App() {
           <div className="auth-tabs">
             <button 
               className={authMode === 'login' ? 'active' : ''} 
-              onClick={() => { setAuthMode('login'); setAuthError(''); }}
+              onClick={() => { setAuthMode('login'); setAuthError(''); setAuthInfo(''); }}
             >
               LOG IN
             </button>
             <button 
               className={authMode === 'signup' ? 'active' : ''} 
-              onClick={() => { setAuthMode('signup'); setAuthError(''); }}
+              onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthInfo(''); }}
             >
               SIGN UP
             </button>
           </div>
 
           <form onSubmit={handleAuthSubmit} className="auth-form">
-            {authError && <div className="auth-error-msg">⚠️ {authError}</div>}
+            {authError && (
+              <div className="auth-error-msg">⚠️ {authError}</div>
+            )}
+            {authInfo && (
+              <div style={{
+                background: 'rgba(0,212,255,0.08)',
+                border: '1px solid rgba(0,212,255,0.25)',
+                color: 'var(--cyan)',
+                borderRadius: '4px',
+                padding: '9px 12px',
+                fontSize: '12px',
+                fontFamily: "'Share Tech Mono', monospace",
+                marginBottom: '15px',
+                lineHeight: '1.6',
+              }}>
+                ℹ️ {authInfo}
+                {authInfo.toLowerCase().includes('confirmation') && (
+                  <div style={{ marginTop: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={handleResendConfirmation}
+                      disabled={authLoading}
+                      style={{
+                        background: 'transparent',
+                        border: '1px solid rgba(0,212,255,0.4)',
+                        color: 'var(--cyan)',
+                        fontFamily: "'Rajdhani', sans-serif",
+                        fontWeight: '600',
+                        fontSize: '11px',
+                        letterSpacing: '1px',
+                        padding: '4px 12px',
+                        borderRadius: '3px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      RESEND CONFIRMATION EMAIL
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             
             <div className="auth-input-group">
               <label>OPERATOR EMAIL</label>
