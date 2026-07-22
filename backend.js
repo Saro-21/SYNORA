@@ -1,9 +1,9 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- *  URBANSCAN — Graffiti Detection System · Backend API
+ *  SYNORA — Urban Security & Incident Monitoring System · Backend API
  *  Node.js + Express + WebSocket + MongoDB
  *
- *  Run:  node urbanscan_backend.js
+ *  Run:  node backend.js
  *  Deps: npm install express cors ws uuid mongoose dotenv @supabase/supabase-js
  * ═══════════════════════════════════════════════════════════════
  *
@@ -311,7 +311,7 @@ app.use(express.json());
 
 // Serve static build if needed, else fallback
 app.get('/', (req, res) => {
-  res.send('URBANSCAN API is running.');
+  res.send('SYNORA API is running.');
 });
 
 // ── Request logger ──────────────────────────────────────────────
@@ -650,7 +650,7 @@ app.get('/api/export', async (req, res) => {
     if (district && district !== 'all') filtered = filtered.filter(i => i.district === district);
 
     if (format === 'json') {
-      res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.json"');
+      res.setHeader('Content-Disposition', 'attachment; filename="synora_incidents.json"');
       res.setHeader('Content-Type', 'application/json');
       return res.json(filtered);
     }
@@ -669,7 +669,7 @@ app.get('/api/export', async (req, res) => {
           geometry: { type: "Point", coordinates: i.coordinates }
         }))
       };
-      res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.geojson"');
+      res.setHeader('Content-Disposition', 'attachment; filename="synora_incidents.geojson"');
       res.setHeader('Content-Type', 'application/json');
       return res.json(fc);
     }
@@ -679,7 +679,7 @@ app.get('/api/export', async (req, res) => {
     const rows   = filtered.map(i =>
       `${i.id},${i.cam},"${i.type}",${i.district},${i.severity},${i.status},${i.confidence}%,"${i.surface}","${i.area}",${i.detectedAt},${i.createdAt}`
     ).join('\n');
-    res.setHeader('Content-Disposition', 'attachment; filename="urbanscan_incidents.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="synora_incidents.csv"');
     res.setHeader('Content-Type', 'text/csv');
     return res.send(header + rows);
   } catch (err) {
@@ -695,15 +695,20 @@ app.get('/api/health', async (_req, res) => {
     const count = DB_CONNECTED ? await Incident.countDocuments() : memIncidents.length;
     res.json({
       status: 'ok',
-      service: 'URBANSCAN API',
+      service: 'SYNORA API',
       version: '1.0.0',
       uptime: process.uptime().toFixed(1) + 's',
       dbMode: DB_CONNECTED ? 'mongodb' : 'memory',
       incidents: count,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      message: 'SYNORA Urban Security System operational'
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ 
+      status: 'error',
+      error: err.message,
+      service: 'SYNORA API'
+    });
   }
 });
 
@@ -822,13 +827,14 @@ setInterval(async () => {
 server.listen(PORT, () => {
   console.log(`
 ╔══════════════════════════════════════════════════╗
-║         URBANSCAN API  ·  v1.0.0 (MongoDB)      ║
+║    SYNORA SYSTEM  ·  v1.0.0 (MongoDB)           ║
+║    Urban Security & Incident Monitoring         ║
 ╠══════════════════════════════════════════════════╣
 ║  REST  →  http://localhost:${PORT}/api            ║
 ║  WS    →  ws://localhost:${PORT}                  ║
 ╠══════════════════════════════════════════════════╣
-║  Connected to:                                   ║
-║   ${mongoURI.replace(/:([^@]+)@/, ":*****@")}    ║
+║  Database:  ${DB_CONNECTED ? '✓ Connected' : '⚠ In-Memory Mode'}            ║
+║  Status:    ${DB_CONNECTED ? 'ACTIVE' : 'FALLBACK'}                      ║
 ╚══════════════════════════════════════════════════╝
 `);
 });

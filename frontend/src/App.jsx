@@ -411,7 +411,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `urbanscan_incidents.${ext}`;
+      a.download = `synora_incidents.${ext}`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -664,7 +664,7 @@ export default function App() {
                 <circle cx="10" cy="10" r="2.5" fill="#00d4ff" />
               </svg>
             </div>
-            <h1>URBANSCAN.AI</h1>
+            <h1>SYNORA</h1>
             <p>TAMIL NADU URBAN SECURITY & MONITORING PORTAL</p>
           </div>
 
@@ -776,8 +776,8 @@ export default function App() {
             </svg>
           </div>
           <div>
-            <div className="logo-text">URBANSCAN</div>
-            <div className="logo-sub">GRAFFITI DETECTION SYSTEM · TAMIL NADU</div>
+            <div className="logo-text">SYNORA</div>
+            <div className="logo-sub">URBAN SECURITY MONITORING · TAMIL NADU</div>
           </div>
         </div>
 

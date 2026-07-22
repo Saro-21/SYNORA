@@ -1810,3 +1810,381 @@ body {
   object-fit: cover;
   opacity: 0.85;
 }
+
+
+/* ══════════════════════════════════════════
+   ENHANCED UI ANIMATIONS & EFFECTS
+   ══════════════════════════════════════════ */
+
+/* Smooth button transitions with glow effect */
+button {
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Enhanced topbar gradient line */
+.topbar::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan3), var(--cyan), var(--cyan3), transparent);
+  opacity: 0.6;
+  animation: gradientShift 3s ease-in-out infinite;
+}
+
+@keyframes gradientShift {
+  0% { opacity: 0.3; }
+  50% { opacity: 1; }
+  100% { opacity: 0.3; }
+}
+
+/* Logo icon glow effect */
+.logo-icon {
+  background: rgba(0, 212, 255, 0.04);
+  position: relative;
+  box-shadow: inset 0 0 10px rgba(0, 212, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.logo-icon:hover {
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.3), inset 0 0 10px rgba(0, 212, 255, 0.15);
+}
+
+/* Enhanced live button pulse */
+.live-dot {
+  box-shadow: 0 0 8px rgba(0, 255, 136, 0.6);
+}
+
+.live-btn:not(.paused) {
+  box-shadow: inset 0 0 12px rgba(0, 255, 136, 0.1);
+}
+
+.live-btn:not(.paused):hover {
+  box-shadow: 0 0 15px rgba(0, 255, 136, 0.4), inset 0 0 12px rgba(0, 255, 136, 0.2);
+  border-color: var(--green);
+  transform: translateY(-1px);
+}
+
+/* Nav tabs enhancement */
+.tb-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.tb-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.tb-btn:hover::before {
+  left: 100%;
+}
+
+.tb-btn.active {
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+/* Stat cell enhancement with hover effect */
+.stat-cell {
+  position: relative;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.stat-cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.stat-cell:hover {
+  background: rgba(0, 212, 255, 0.03);
+  transform: translateY(-1px);
+}
+
+.stat-cell:hover::before {
+  opacity: 1;
+}
+
+.stat-num {
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.stat-cell:hover .stat-num {
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 8px currentColor);
+}
+
+/* Incident row hover effects */
+.inc-row {
+  position: relative;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.inc-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--cyan);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.inc-row:hover {
+  background: rgba(0, 212, 255, 0.05);
+  transform: translateX(3px);
+}
+
+.inc-row:hover::before {
+  opacity: 1;
+}
+
+/* Filter button enhancement */
+.filt {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.filt::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(0, 212, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.filt:active::after {
+  width: 100px;
+  height: 100px;
+}
+
+.filt.active {
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.3);
+}
+
+/* Modal/Dialog enhancements */
+.modal, .dialog {
+  animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+/* Form input enhancements */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+  transition: all 0.3s ease;
+  border: 1px solid var(--border2);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.25);
+  background: rgba(0, 212, 255, 0.02);
+  transform: translateY(-1px);
+}
+
+/* Chart container enhancement */
+.chart-container {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(0, 212, 255, 0.02);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  box-shadow: inset 0 0 20px rgba(0, 212, 255, 0.05);
+}
+
+/* Alert/Toast animations */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toastOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+.toast, .alert {
+  animation: toastIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.toast.hide, .alert.hide {
+  animation: toastOut 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Smooth scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Page transition smoothness */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Better focus visible outline */
+*:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* Loading skeleton animation */
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--bg3) 25%, var(--bg4) 50%, var(--bg3) 75%);
+  background-size: 1000px 100%;
+  animation: shimmer 2s infinite;
+}
+
+/* Smooth color transitions */
+.c-cyan { transition: color 0.3s ease; }
+.c-red { transition: color 0.3s ease; }
+.c-amber { transition: color 0.3s ease; }
+.c-green { transition: color 0.3s ease; }
+.c-purple { transition: color 0.3s ease; }
+
+/* Link hover effects */
+a {
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+a:hover {
+  color: var(--cyan);
+  filter: drop-shadow(0 0 4px rgba(0, 212, 255, 0.5));
+}
+
+/* Enhanced scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border2);
+  border-radius: 3px;
+  transition: all 0.3s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cyan);
+  box-shadow: 0 0 10px rgba(0, 212, 255, 0.4);
+}
+
+/* Success/Error state animations */
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(0, 255, 136, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 255, 136, 0);
+  }
+}
+
+.success {
+  animation: pulse 2s infinite;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+  .stat-cell {
+    padding: 8px 12px;
+  }
+  
+  .stat-num {
+    font-size: 22px;
+  }
+  
+  .tb-btn {
+    padding: 5px 10px;
+    font-size: 10px;
+  }
+}
+
+/* High performance transforms */
+.topbar, .stats-row, .nav-tabs {
+  will-change: auto;
+}
+
+.inc-row:hover, .tb-btn.active, .stat-cell:hover {
+  will-change: transform;
+}
