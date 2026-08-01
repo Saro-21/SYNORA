@@ -14,7 +14,7 @@ import {
 } from 'chart.js';
 import { TN_DISTRICTS_MAP, TN_DISTRICT_NAMES, SEV_COLORS, SEV_LABELS } from './districtsData';
 import TamilNaduMap from './TamilNaduMap';
-import { runYOLODetection } from './yoloService';
+import { runYoloDetection } from './yoloService';
 import { supabase, supabaseConfigured } from './supabaseClient';
 
 ChartJS.register(
@@ -302,7 +302,7 @@ export default function App() {
   useEffect(() => {
     if (activeIncidentId) {
       // Simulate detection call
-      const res = runYOLODetection();
+      const res = runYoloDetection();
       setYoloResult(res);
     } else {
       setYoloResult(null);
