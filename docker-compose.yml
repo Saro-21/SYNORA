@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  # Python YOLOv11 Fast-API Engine Microservice
+  yolo_service:
+    build:
+      context: ./yolo_service
+      dockerfile: Dockerfile
+    container_name: synora_yolo_engine
+    ports:
+      - "8000:8000"
+    environment:
+      - MODEL_PATH=yolov11n.pt
+      - CONFIDENCE_THRESHOLD=0.25
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Node.js + Express Backend API
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: synora_backend
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGODB_URI=mongodb+srv://sarabhoji21:Sarabhoji%402102@cluster0.et8fen6.mongodb.net/?appName=Cluster0
+      - YOLO_SERVICE_URL=http://yolo_service:8000
+    depends_on:
+      - yolo_service
+    restart: unless-stopped
